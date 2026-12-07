@@ -47,3 +47,7 @@ Tanpa `GITHUB_*`, data disimpan di `.data/data.json` (hanya untuk uji coba).
 
 - Repo data **harus privat**: berisi nama dan nomor HP.
 - Kode grup bertindak sebagai kunci pengisian; bagikan hanya ke pengusul yang berhak, dan nonaktifkan kode yang bocor lewat tab Kode Grup.
+
+## Login pengusul
+
+Halaman pengisian memakai login per grup: **pengguna = kode grup**, **kata sandi = kode grup dibalik** (mis. `26D101L` → `L101D62`). Kolom sandi punya tombol Tampilkan/Sembunyikan. Kode grup yang dinonaktifkan di admin otomatis tidak bisa masuk atau mengirim.

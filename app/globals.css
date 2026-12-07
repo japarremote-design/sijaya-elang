@@ -148,3 +148,8 @@ code { background: #f1efec; padding: 1px 6px; border-radius: 6px; font-size: 0.9
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .grid3 textarea, .card textarea { font: inherit; padding: 10px; border: 1px solid var(--line, #e5ddd6); border-radius: 10px; resize: vertical; }
 .grid3 .card + .card { margin-top: 0; }
+
+.pwbox { display: flex; gap: 8px; }
+.pwbox input { flex: 1; min-width: 0; }
+.pwbox .btn { flex: none; white-space: nowrap; }
+.whoami { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff4ee; border: 1px solid #ffd9c5; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }

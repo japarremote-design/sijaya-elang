@@ -40,10 +40,14 @@ export default function Page() {
   const [loadErr, setLoadErr] = useState('');
   const [level, setLevel] = useState<LevelKey | ''>('');
 
-  const [pengusul, setPengusul] = useState({ kodeGrup: '', namaPengusul: '', hpPengusul: '' });
+  const [pengusul, setPengusul] = useState({ namaPengusul: '', hpPengusul: '' });
+  const [me, setMe] = useState<{ kode: string; nama: string } | null | undefined>(undefined); // undefined = memeriksa sesi
+  const [lg, setLg] = useState({ kode: '', sandi: '' });
+  const [showPw, setShowPw] = useState(false);
+  const [lgErr, setLgErr] = useState('');
+  const [lgBusy, setLgBusy] = useState(false);
   const [kand, setKand] = useState({ ...blankKandidat });
   const [website, setWebsite] = useState(''); // honeypot
-  const [verify, setVerify] = useState<{ state: 'idle' | 'checking' | 'ok' | 'err'; text: string }>({ state: 'idle', text: '' });
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState<{ nama: string; count: number } | null>(null);
@@ -67,38 +71,58 @@ export default function Page() {
       const raw = localStorage.getItem(LS);
       if (raw) {
         const p = JSON.parse(raw);
-        setPengusul({ kodeGrup: p.kodeGrup || '', namaPengusul: p.namaPengusul || '', hpPengusul: p.hpPengusul || '' });
+        setPengusul({ namaPengusul: p.namaPengusul || '', hpPengusul: p.hpPengusul || '' });
+        if (p.kodeGrup) setLg((s) => ({ ...s, kode: p.kodeGrup }));
       }
     } catch {}
+    fetch('/api/public/me', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((j) => setMe(j.ok ? { kode: j.kode, nama: j.nama } : null))
+      .catch(() => setMe(null));
   }, []);
 
   const cur = levels?.find((l) => l.key === level);
   const dapilList = cur?.dapil || [];
   const levelMeta = LEVELS.find((l) => l.key === level);
 
-  async function checkKode() {
-    const kode = pengusul.kodeGrup.trim();
-    if (!kode) return setVerify({ state: 'idle', text: '' });
-    setVerify({ state: 'checking', text: 'Memeriksa kode…' });
+  async function doLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setLgErr('');
+    if (!lg.kode.trim() || !lg.sandi.trim()) return setLgErr('Isi kode grup dan kata sandi.');
+    setLgBusy(true);
     try {
-      const r = await fetch('/api/public/verify', {
+      const r = await fetch('/api/public/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kode }),
+        body: JSON.stringify({ kode: lg.kode, sandi: lg.sandi }),
       });
       const j = await r.json();
-      if (j.ok) setVerify({ state: 'ok', text: `✓ ${j.nama}` });
-      else setVerify({ state: 'err', text: j.error || 'Kode tidak valid.' });
-    } catch {
-      setVerify({ state: 'err', text: 'Gagal memeriksa kode.' });
+      if (!j.ok) throw new Error(j.error || 'Gagal masuk.');
+      setMe({ kode: j.kode, nama: j.nama });
+      setLg((x) => ({ ...x, sandi: '' }));
+      try {
+        const raw = localStorage.getItem(LS);
+        const old = raw ? JSON.parse(raw) : {};
+        localStorage.setItem(LS, JSON.stringify({ ...old, kodeGrup: j.kode }));
+      } catch {}
+    } catch (err: any) {
+      setLgErr(err.message || 'Gagal masuk.');
+    } finally {
+      setLgBusy(false);
     }
+  }
+
+  async function doLogout() {
+    await fetch('/api/public/logout', { method: 'POST' }).catch(() => {});
+    setMe(null);
+    setDone(null);
+    count.current = 0;
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     if (!level) return setError('Pilih tingkat pemilihan dulu.');
-    if (!pengusul.kodeGrup.trim()) return setError('Kode grup wajib diisi.');
     if (!pengusul.namaPengusul.trim()) return setError('Nama pengusul wajib diisi.');
     if (!pengusul.hpPengusul.trim()) return setError('HP pengusul wajib diisi.');
     setSending(true);
@@ -109,9 +133,14 @@ export default function Page() {
         body: JSON.stringify({ ...pengusul, ...kand, level, website }),
       });
       const j = await r.json();
-      if (!j.ok) throw new Error(j.error || 'Gagal mengirim.');
+      if (!j.ok) {
+        if (r.status === 401) setMe(null);
+        throw new Error(j.error || 'Gagal mengirim.');
+      }
       try {
-        localStorage.setItem(LS, JSON.stringify(pengusul));
+        const raw = localStorage.getItem(LS);
+        const old = raw ? JSON.parse(raw) : {};
+        localStorage.setItem(LS, JSON.stringify({ ...old, ...pengusul }));
       } catch {}
       count.current += 1;
       setDone({ nama: kand.namaKandidat || '(tanpa nama)', count: count.current });
@@ -142,6 +171,48 @@ export default function Page() {
         </div>
       </header>
 
+      {me === undefined && <p className="hint" style={{ textAlign: 'center' }}>Memuat…</p>}
+
+      {me === null && (
+        <form className="card" onSubmit={doLogin} noValidate>
+          <h2>Masuk</h2>
+          <p className="sub">Gunakan kode grup dan kata sandi yang diberikan koordinator.</p>
+          {lgErr && (
+            <div className="alert err" role="alert">
+              {lgErr}
+            </div>
+          )}
+          <div className="field">
+            <label htmlFor="lkode">Kode grup</label>
+            <input id="lkode" type="text" autoCapitalize="characters" autoComplete="username" autoCorrect="off" spellCheck={false} value={lg.kode} onChange={(e) => setLg((x) => ({ ...x, kode: e.target.value }))} placeholder="Mis. 26D101L" />
+          </div>
+          <div className="field">
+            <label htmlFor="lpw">Kata sandi</label>
+            <div className="pwbox">
+              <input id="lpw" type={showPw ? 'text' : 'password'} autoCapitalize="characters" autoComplete="current-password" autoCorrect="off" spellCheck={false} value={lg.sandi} onChange={(e) => setLg((x) => ({ ...x, sandi: e.target.value }))} />
+              <button type="button" className="btn ghost sm" onClick={() => setShowPw((v) => !v)} aria-pressed={showPw}>
+                {showPw ? 'Sembunyikan' : 'Tampilkan'}
+              </button>
+            </div>
+          </div>
+          <button className="btn block" type="submit" disabled={lgBusy}>
+            {lgBusy ? 'Memeriksa…' : 'Masuk'}
+          </button>
+        </form>
+      )}
+
+      {me && (
+        <div className="whoami">
+          <span>
+            Masuk sebagai <b>{me.nama}</b> · {me.kode}
+          </span>
+          <button type="button" className="btn ghost sm" onClick={doLogout}>
+            Keluar
+          </button>
+        </div>
+      )}
+
+      {me && (
       <div className="card">
         <h2>Usulan Bakal Calon Anggota Dewan</h2>
         <p className="sub">{APP_LONG}. Isi data usulan di bawah ini.</p>
@@ -173,8 +244,9 @@ export default function Page() {
           </>
         )}
       </div>
+      )}
 
-      {levels && cur?.open && (
+      {me && levels && cur?.open && (
         <form className="card" onSubmit={submit} noValidate>
           {done && (
             <div className="alert ok" role="status">
@@ -189,29 +261,10 @@ export default function Page() {
           )}
 
           <div className="sect">Pengusul</div>
-          <div className="field">
-            <label htmlFor="kode">
-              Kode grup <span className="req">*</span>
-            </label>
-            <input
-              id="kode"
-              type="text"
-              autoCapitalize="characters"
-              autoComplete="off"
-              value={pengusul.kodeGrup}
-              onChange={(e) => {
-                setPengusul((s) => ({ ...s, kodeGrup: e.target.value }));
-                setVerify({ state: 'idle', text: '' });
-              }}
-              onBlur={checkKode}
-              placeholder="Mis. DPD-BKL-01"
-            />
-            {verify.state !== 'idle' && <div className={`verify ${verify.state === 'ok' ? 'ok' : verify.state === 'err' ? 'err' : ''}`}>{verify.text}</div>}
-          </div>
           <div className="grid2">
             <div className="field">
               <label htmlFor="np">
-                Nama pengusul <span className="req">*</span>
+                Nama pengusul (penginput) <span className="req">*</span>
               </label>
               <input id="np" type="text" autoComplete="name" value={pengusul.namaPengusul} onChange={(e) => setPengusul((s) => ({ ...s, namaPengusul: e.target.value }))} />
             </div>

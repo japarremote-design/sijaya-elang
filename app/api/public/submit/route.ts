@@ -4,6 +4,7 @@ import { json, fail, clean, normKode, normHp, ageFromDob, rateLimit, ipOf } from
 import { LEVELS, PENDIDIKAN, JENIS_KELAMIN, LevelKey } from '@/lib/constants';
 import type { Submission } from '@/lib/types';
 import crypto from 'crypto';
+import { groupFromReq } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,10 +22,10 @@ export async function POST(req: NextRequest) {
   const level = clean(b.level, 20) as LevelKey;
   if (!LEVELS.some((l) => l.key === level)) return fail('Tingkat pemilihan tidak dikenal.');
 
-  const kodeGrup = normKode(b.kodeGrup);
+  const kodeGrup = groupFromReq(req);
+  if (!kodeGrup) return fail('Sesi habis. Silakan masuk lagi dengan kode grup.', 401);
   const namaPengusul = clean(b.namaPengusul, 120);
   const hpPengusul = normHp(b.hpPengusul);
-  if (!kodeGrup) return fail('Kode grup wajib diisi.');
   if (!namaPengusul) return fail('Nama pengusul wajib diisi.');
   if (!hpPengusul) return fail('HP pengusul wajib diisi dengan nomor yang valid.');
 

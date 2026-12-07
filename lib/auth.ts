@@ -41,3 +41,30 @@ export const cookieOptions = () => ({
   path: '/',
   maxAge: TTL_MS / 1000,
 });
+
+// ───── Login pengusul (per kode grup) ─────
+// Nama pengguna = kode grup; kata sandi = kode grup dibalik (mis. 26D101L -> L101D62).
+export const GROUP_COOKIE = 'sj_grp';
+
+export const passwordOfKode = (kode: string) => kode.split('').reverse().join('');
+
+export function makeGroupToken(kode: string) {
+  const body = `${Buffer.from(kode, 'utf8').toString('base64url')}.${Date.now() + TTL_MS}`;
+  return `${body}.${sign(`grp:${body}`)}`;
+}
+
+export function groupFromReq(req: NextRequest): string | null {
+  const v = req.cookies.get(GROUP_COOKIE)?.value;
+  if (!v) return null;
+  const [k, exp, sig] = v.split('.');
+  if (!k || !exp || !sig) return null;
+  if (Number(exp) < Date.now()) return null;
+  const good = sign(`grp:${k}.${exp}`);
+  if (good.length !== sig.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(good), Buffer.from(sig))) return null;
+  try {
+    return Buffer.from(k, 'base64url').toString('utf8') || null;
+  } catch {
+    return null;
+  }
+}
