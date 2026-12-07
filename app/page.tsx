@@ -79,7 +79,6 @@ export default function Page() {
       const raw = localStorage.getItem(LS);
       if (raw) {
         const p = JSON.parse(raw);
-        setPengusul({ juruInput: p.juruInput || '', saluran: p.saluran || '', namaPengusul: p.namaPengusul || '', hpPengusul: p.hpPengusul || '' });
         if (p.kodeGrup) setLg((s) => ({ ...s, kode: p.kodeGrup }));
       }
     } catch {}
@@ -87,7 +86,7 @@ export default function Page() {
       .then((r) => r.json())
       .then((j) => {
         setMe(j.ok ? { kode: j.kode, nama: j.nama, saluran: j.saluran || '' } : null);
-        if (j.ok && j.saluran) setPengusul((x) => (x.saluran ? x : { ...x, saluran: j.saluran }));
+        if (j.ok) applyDefaults(j.kode, j.saluran || '');
       })
       .catch(() => setMe(null));
   }, []);
@@ -95,6 +94,22 @@ export default function Page() {
   const cur = levels?.find((l) => l.key === level);
   const dapilList = cur?.dapil || [];
   const levelMeta = LEVELS.find((l) => l.key === level);
+
+  /** Isian awal otomatis: jalur = UPA (atau jalur bawaan grup), nama pengusul = kode grup. Data perangkat yang sama dipakai bila grupnya sama. */
+  function applyDefaults(kode: string, saluranGrup: string) {
+    let p: any = {};
+    try {
+      const raw = localStorage.getItem(LS);
+      if (raw) p = JSON.parse(raw);
+    } catch {}
+    const same = p.kodeGrup === kode;
+    setPengusul({
+      juruInput: same ? p.juruInput || '' : '',
+      saluran: (same && p.saluran) || saluranGrup || 'UPA',
+      namaPengusul: (same && p.namaPengusul) || kode,
+      hpPengusul: same ? p.hpPengusul || '' : '',
+    });
+  }
 
   async function doLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -110,7 +125,7 @@ export default function Page() {
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || 'Gagal masuk.');
       setMe({ kode: j.kode, nama: j.nama, saluran: j.saluran || '' });
-      if (j.saluran) setPengusul((x) => (x.saluran ? x : { ...x, saluran: j.saluran }));
+      applyDefaults(j.kode, j.saluran || '');
       setLg((x) => ({ ...x, sandi: '' }));
       try {
         const raw = localStorage.getItem(LS);
@@ -201,7 +216,7 @@ export default function Page() {
       try {
         const raw = localStorage.getItem(LS);
         const old = raw ? JSON.parse(raw) : {};
-        localStorage.setItem(LS, JSON.stringify({ ...old, ...pengusul }));
+        localStorage.setItem(LS, JSON.stringify({ ...old, ...pengusul, kodeGrup: me?.kode || old.kodeGrup }));
       } catch {}
       if (editing) {
         setEditing(null);
@@ -438,7 +453,7 @@ export default function Page() {
           <div className="grid2">
             <div className="field">
               <label htmlFor="tl">Tanggal lahir</label>
-              <input id="tl" type="date" max={new Date().toISOString().slice(0, 10)} value={kand.tanggalLahir} onChange={set('tanggalLahir')} />
+              <DateField key={`tl-${round}`} id="tl" value={kand.tanggalLahir} onChange={(v) => setKand((s) => ({ ...s, tanggalLahir: v }))} />
             </div>
             <div className="field">
               <label htmlFor="us">atau Usia (tahun)</label>
@@ -569,6 +584,42 @@ function Pick({
         {allowOther && <option value="__other__">{otherLabel}</option>}
       </select>
       {showText && <input type="text" autoFocus value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} style={{ marginTop: 8 }} />}
+    </>
+  );
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const isoToDisp = (iso: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+};
+
+/** Tanggal lahir diketik langsung (hanya angka, garis miring otomatis): 17081980 → 17/08/1980. Nilai disimpan sebagai yyyy-mm-dd. */
+function DateField({ id, value, onChange }: { id: string; value: string; onChange: (iso: string) => void }) {
+  const [text, setText] = useState(isoToDisp(value));
+  const [bad, setBad] = useState(false);
+  function handle(raw: string) {
+    const d = raw.replace(/\D/g, '').slice(0, 8);
+    let out = d;
+    if (d.length > 4) out = `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+    else if (d.length > 2) out = `${d.slice(0, 2)}/${d.slice(2)}`;
+    setText(out);
+    if (d.length < 8) {
+      setBad(false);
+      return onChange('');
+    }
+    const dd = Number(d.slice(0, 2)),
+      mm = Number(d.slice(2, 4)),
+      yy = Number(d.slice(4));
+    const dt = new Date(yy, mm - 1, dd);
+    const ok = dt.getFullYear() === yy && dt.getMonth() === mm - 1 && dt.getDate() === dd && dt.getTime() <= Date.now() && yy >= 1900;
+    setBad(!ok);
+    onChange(ok ? `${yy}-${pad2(mm)}-${pad2(dd)}` : '');
+  }
+  return (
+    <>
+      <input id={id} type="text" inputMode="numeric" autoComplete="off" maxLength={10} value={text} onChange={(e) => handle(e.target.value)} placeholder="hh/bb/tttt, mis. 17/08/1980" />
+      {bad && <div className="verify err">Tanggal tidak valid.</div>}
     </>
   );
 }
