@@ -6,7 +6,6 @@ import {
   APP_LONG,
   APP_NAME,
   APP_TAGLINE,
-  DAPIL_SUGGEST,
   JENIS_KELAMIN,
   KABKOTA_JATIM,
   LEVELS,
@@ -73,7 +72,6 @@ export default function Page() {
   }, []);
 
   const cur = levels?.find((l) => l.key === level);
-  const dapilList = useMemo(() => (level ? DAPIL_SUGGEST[level] : []), [level]);
   const levelMeta = LEVELS.find((l) => l.key === level);
 
   async function checkKode() {
@@ -273,10 +271,6 @@ export default function Page() {
           <div className="field">
             <label>Level pemilihan</label>
             <input type="text" readOnly value={cur.label} />
-          </div>
-          <div className="field">
-            <label htmlFor="dp">Dapil</label>
-            <Pick key={`dp-${level}-${round}`} id="dp" options={dapilList} value={kand.dapil} onChange={(v) => setKand((s) => ({ ...s, dapil: v }))} placeholder={levelMeta?.dapilHint} />
           </div>
           <div className="grid2">
             <div className="field">

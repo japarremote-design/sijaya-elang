@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     pendidikan,
     hpKandidat: hpKandidat || '',
     level,
-    dapil: clean(b.dapil, 80),
+    dapil: '', // diisi admin
     kabKotaAsal: clean(b.kabKotaAsal, 80),
     kecamatanAsal: clean(b.kecamatanAsal, 80),
   };

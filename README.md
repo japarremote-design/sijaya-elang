@@ -31,7 +31,7 @@ Sistem Informasi Penjaringan dan Penyaringan Bakal Calon Anggota Dewan. *Kejayaa
 
 Dibuat dari templat di folder `templates/` (FJ-1 dan BAJ-1 blanko). Untuk mengganti kop/isi templat: ganti berkas di `templates/` lalu jalankan `npm run embed`, kemudian deploy ulang.
 
-- **FJ-1** per kandidat: tingkat, dapil, provinsi, saluran (dari data grup), pengusul, nama, jenis kelamin, usia/tanggal lahir, HP, pendidikan, dan "Asal: kecamatan, kab/kota" (di baris Alamat KTP). Bagian lain dibiarkan kosong untuk dilengkapi.
+- **FJ-1** per kandidat: tingkat, dapil (dipilihkan admin di dashboard), provinsi, saluran (dari data grup), pengusul, nama, jenis kelamin, usia/tanggal lahir, HP, pendidikan, dan "Asal: kecamatan, kab/kota" (di baris Alamat KTP). Bagian lain dibiarkan kosong untuk dilengkapi.
 - **BAJ-1** per grup + tingkat: ringkasan, daftar BCAD, nama daerah, dan tanggal/tempat bila diisi.
 - **Rekap Excel**: urutan kolom sama dengan sheet "Rekap Data BCAD", ditambah kolom kode grup, nama grup, asal kandidat, dan waktu usulan.
 

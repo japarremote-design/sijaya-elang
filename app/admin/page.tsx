@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Logo from '@/components/Logo';
-import { APP_NAME, LEVELS, levelLabel, levelShort, type LevelKey } from '@/lib/constants';
+import { APP_NAME, DAPIL_SUGGEST, LEVELS, levelLabel, levelShort, type LevelKey } from '@/lib/constants';
 import type { AppData, Group, Submission } from '@/lib/types';
 
 type Tab = 'usulan' | 'grup' | 'ekspor';
@@ -186,6 +186,15 @@ export default function AdminPage() {
               data={data}
               busy={busy}
               onDownload={download}
+              onSetDapil={async (ids, dapil) => {
+                try {
+                  await api('/api/admin/submissions', 'PATCH', { ids, dapil });
+                  await load();
+                  say(dapil ? `Dapil "${dapil}" disimpan untuk ${ids.length} usulan.` : `Dapil dikosongkan untuk ${ids.length} usulan.`);
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
               onDelete={async (ids) => {
                 try {
                   const j = await api('/api/admin/submissions', 'DELETE', { ids });
@@ -281,12 +290,16 @@ function UsulanTab({
   busy,
   onDownload,
   onDelete,
+  onSetDapil,
 }: {
   data: AppData;
   busy: boolean;
   onDownload: (u: string) => void;
   onDelete: (ids: string[]) => Promise<void>;
+  onSetDapil: (ids: string[], dapil: string) => Promise<void>;
 }) {
+  const [noDapil, setNoDapil] = useState(false);
+  const [bulkDapil, setBulkDapil] = useState('');
   const [level, setLevel] = useState('');
   const [kode, setKode] = useState('');
   const [q, setQ] = useState('');
@@ -298,7 +311,7 @@ function UsulanTab({
     const needle = q.trim().toLowerCase();
     return [...data.submissions]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .filter((s) => (!level || s.level === level) && (!kode || s.kodeGrup === kode))
+      .filter((s) => (!level || s.level === level) && (!kode || s.kodeGrup === kode) && (!noDapil || !s.dapil))
       .filter(
         (s) =>
           !needle ||
@@ -307,7 +320,15 @@ function UsulanTab({
             .toLowerCase()
             .includes(needle),
       );
-  }, [data.submissions, level, kode, q]);
+  }, [data.submissions, level, kode, q, noDapil]);
+
+  const dapilOptions = useMemo(() => {
+    const set = new Set<string>();
+    (level ? DAPIL_SUGGEST[level as LevelKey] || [] : Object.values(DAPIL_SUGGEST).flat()).forEach((d) => set.add(d));
+    data.submissions.forEach((s) => s.dapil && (!level || s.level === level) && set.add(s.dapil));
+    return [...set];
+  }, [data.submissions, level]);
+  const belumDapil = data.submissions.filter((s) => !s.dapil).length;
 
   const shown = rows.slice(0, limit);
   const allShownSelected = shown.length > 0 && shown.every((s) => sel.has(s.id));
@@ -333,6 +354,9 @@ function UsulanTab({
             </option>
           ))}
         </select>
+        <label className="chk">
+          <input type="checkbox" checked={noDapil} onChange={(e) => { setNoDapil(e.target.checked); setLimit(PAGE); }} /> Belum ada dapil ({belumDapil})
+        </label>
         <div className="grow" />
         <button className="btn ghost sm" disabled={busy || !rows.length} onClick={() => onDownload(`/api/admin/export/rekap?${qs}`)}>
           Unduh Rekap Excel ({rows.length})
@@ -352,6 +376,29 @@ function UsulanTab({
           Hapus terpilih ({sel.size})
         </button>
       </div>
+
+      {sel.size > 0 && (
+        <div className="toolbar bulk">
+          <b>{sel.size} terpilih</b>
+          <input list="dapil-opts" value={bulkDapil} onChange={(e) => setBulkDapil(e.target.value)} placeholder="Pilih / ketik dapil" aria-label="Dapil untuk yang terpilih" />
+          <button
+            className="btn sm"
+            disabled={busy}
+            onClick={async () => {
+              await onSetDapil([...sel], bulkDapil.trim());
+              setBulkDapil('');
+              setSel(new Set());
+            }}
+          >
+            Terapkan dapil
+          </button>
+        </div>
+      )}
+      <datalist id="dapil-opts">
+        {dapilOptions.map((d) => (
+          <option key={d} value={d} />
+        ))}
+      </datalist>
 
       <div className="tablewrap">
         {!rows.length ? (
@@ -387,7 +434,7 @@ function UsulanTab({
             </thead>
             <tbody>
               {shown.map((s) => (
-                <Row key={s.id} s={s} g={gmap.get(s.kodeGrup)} checked={sel.has(s.id)} onCheck={(v) => { const n = new Set(sel); v ? n.add(s.id) : n.delete(s.id); setSel(n); }} busy={busy} onDownload={onDownload} />
+                <Row key={s.id} s={s} g={gmap.get(s.kodeGrup)} checked={sel.has(s.id)} onCheck={(v) => { const n = new Set(sel); v ? n.add(s.id) : n.delete(s.id); setSel(n); }} busy={busy} onDownload={onDownload} onSetDapil={onSetDapil} />
               ))}
             </tbody>
           </table>
@@ -404,7 +451,13 @@ function UsulanTab({
   );
 }
 
-function Row({ s, g, checked, onCheck, busy, onDownload }: { s: Submission; g?: Group; checked: boolean; onCheck: (v: boolean) => void; busy: boolean; onDownload: (u: string) => void }) {
+function Row({ s, g, checked, onCheck, busy, onDownload, onSetDapil }: { s: Submission; g?: Group; checked: boolean; onCheck: (v: boolean) => void; busy: boolean; onDownload: (u: string) => void; onSetDapil: (ids: string[], dapil: string) => Promise<void> }) {
+  const [dv, setDv] = useState(s.dapil);
+  useEffect(() => setDv(s.dapil), [s.dapil]);
+  const save = () => {
+    const v = dv.trim();
+    if (v !== s.dapil) onSetDapil([s.id], v);
+  };
   const asal = [s.kecamatanAsal, s.kabKotaAsal].filter(Boolean).join(', ');
   return (
     <tr>
@@ -422,7 +475,9 @@ function Row({ s, g, checked, onCheck, busy, onDownload }: { s: Submission; g?: 
       </td>
       <td>{s.pendidikan || '—'}</td>
       <td>{s.hpKandidat || '—'}</td>
-      <td>{s.dapil || '—'}</td>
+      <td>
+        <input className="dapil-in" list="dapil-opts" value={dv} onChange={(e) => setDv(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} placeholder="pilih dapil" aria-label={`Dapil ${s.namaKandidat}`} />
+      </td>
       <td>{asal || '—'}</td>
       <td>
         {s.namaPengusul}
