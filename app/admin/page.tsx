@@ -1,0 +1,621 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Logo from '@/components/Logo';
+import { APP_NAME, LEVELS, levelLabel, levelShort, type LevelKey } from '@/lib/constants';
+import type { AppData, Group, Submission } from '@/lib/types';
+
+type Tab = 'usulan' | 'grup' | 'ekspor';
+const PAGE = 50;
+
+const wib = (iso: string) => {
+  const d = new Date(new Date(iso).getTime() + 7 * 3600 * 1000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+};
+
+export default function AdminPage() {
+  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [pw, setPw] = useState('');
+  const [loginErr, setLoginErr] = useState('');
+  const [data, setData] = useState<AppData | null>(null);
+  const [backend, setBackend] = useState('');
+  const [tab, setTab] = useState<Tab>('usulan');
+  const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const say = useCallback((text: string, err = false) => {
+    setToast({ text, err });
+    setTimeout(() => setToast(null), err ? 6000 : 3000);
+  }, []);
+
+  const load = useCallback(async () => {
+    const r = await fetch('/api/admin/data', { cache: 'no-store' });
+    if (r.status === 401) return setAuthed(false);
+    const j = await r.json();
+    if (!j.ok) {
+      setAuthed(true);
+      return say(j.error || 'Gagal memuat data.', true);
+    }
+    setAuthed(true);
+    setData(j.data);
+    setBackend(j.backend);
+  }, [say]);
+
+  useEffect(() => {
+    load().catch(() => setAuthed(false));
+  }, [load]);
+
+  async function login(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginErr('');
+    const r = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw }),
+    });
+    const j = await r.json();
+    if (!j.ok) return setLoginErr(j.error || 'Gagal masuk.');
+    setPw('');
+    await load();
+  }
+
+  async function logout() {
+    await fetch('/api/admin/logout', { method: 'POST' });
+    setData(null);
+    setAuthed(false);
+  }
+
+  async function api(url: string, method: string, body?: unknown) {
+    const r = await fetch(url, {
+      method,
+      headers: body instanceof FormData ? undefined : { 'Content-Type': 'application/json' },
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
+    });
+    const j = await r.json().catch(() => ({ ok: false, error: 'Respons tidak terbaca.' }));
+    if (!j.ok) throw new Error(j.error || 'Gagal.');
+    return j;
+  }
+
+  async function download(url: string) {
+    setBusy(true);
+    try {
+      const r = await fetch(url);
+      if (!r.ok) {
+        const j = await r.json().catch(() => null);
+        throw new Error(j?.error || `Gagal mengunduh (${r.status}).`);
+      }
+      const cd = r.headers.get('Content-Disposition') || '';
+      const m = /filename="([^"]+)"/.exec(cd);
+      const blob = await r.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = m ? decodeURIComponent(m[1]) : 'unduhan';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch (e: any) {
+      say(e.message || 'Gagal mengunduh.', true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleLevel(key: LevelKey, open: boolean) {
+    if (!data) return;
+    const prev = data;
+    setData({ ...data, settings: { ...data.settings, levels: { ...data.settings.levels, [key]: { open } } } });
+    try {
+      await api('/api/admin/levels', 'POST', { level: key, open });
+      say(`${levelLabel(key)} ${open ? 'dibuka' : 'ditutup'}.`);
+    } catch (e: any) {
+      setData(prev);
+      say(e.message, true);
+    }
+  }
+
+  if (authed === null) return <div className="wrap"><p className="hint">Memuat…</p></div>;
+
+  if (!authed) {
+    return (
+      <div className="wrap">
+        <div className="login card">
+          <div className="brand" style={{ paddingTop: 0 }}>
+            <Logo />
+            <div>
+              <h1>{APP_NAME}</h1>
+              <p>Dashboard Admin</p>
+            </div>
+          </div>
+          <form onSubmit={login}>
+            {loginErr && <div className="alert err">{loginErr}</div>}
+            <div className="field">
+              <label htmlFor="pw">Kata sandi admin</label>
+              <input id="pw" type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} />
+            </div>
+            <button className="btn block" type="submit">
+              Masuk
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="wrap wide">
+      <header className="brand">
+        <Logo />
+        <div>
+          <h1>{APP_NAME} · Admin</h1>
+          <p>
+            Penyimpanan: <b>{backend === 'github' ? 'GitHub data.json' : 'berkas lokal (uji coba)'}</b>
+          </p>
+        </div>
+        <div className="spacer" />
+        <button className="btn ghost sm" onClick={() => load()}>
+          Muat ulang
+        </button>
+        <button className="btn ghost sm" onClick={logout}>
+          Keluar
+        </button>
+      </header>
+
+      {!data ? (
+        <p className="hint">Data belum termuat.</p>
+      ) : (
+        <>
+          <Stats data={data} onToggle={toggleLevel} />
+          <div className="tabs" role="tablist">
+            {(
+              [
+                ['usulan', `Usulan (${data.submissions.length})`],
+                ['grup', `Kode Grup (${data.groups.length})`],
+                ['ekspor', 'Ekspor Dokumen'],
+              ] as [Tab, string][]
+            ).map(([k, t]) => (
+              <button key={k} className={`tab ${tab === k ? 'on' : ''}`} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'usulan' && (
+            <UsulanTab
+              data={data}
+              busy={busy}
+              onDownload={download}
+              onDelete={async (ids) => {
+                try {
+                  const j = await api('/api/admin/submissions', 'DELETE', { ids });
+                  say(`${j.deleted} usulan dihapus.`);
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
+            />
+          )}
+          {tab === 'grup' && (
+            <GrupTab
+              data={data}
+              busy={busy}
+              onDownload={download}
+              onUpload={async (file, mode) => {
+                const fd = new FormData();
+                fd.append('file', file);
+                fd.append('mode', mode);
+                try {
+                  const j = await api('/api/admin/groups', 'POST', fd);
+                  const skip = j.skipped?.length ? ` · ${j.skipped.length} baris dilewati` : '';
+                  say(`Kode grup: ${j.added} baru, ${j.updated} diperbarui, total ${j.total}${skip}.`);
+                  if (j.skipped?.length) {
+                    // tampilkan alasan baris yang dilewati supaya bisa diperbaiki
+                    setTimeout(() => say(j.skipped.slice(0, 4).map((s: any) => `Baris ${s.row}: ${s.reason}`).join(' | '), true), 3200);
+                  }
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
+              onToggle={async (kode, aktif) => {
+                try {
+                  await api('/api/admin/groups', 'PATCH', { kode, aktif });
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
+              onDelete={async (kode) => {
+                if (!confirm(`Hapus kode grup ${kode}? Usulan yang sudah masuk tidak ikut terhapus.`)) return;
+                try {
+                  await api('/api/admin/groups', 'DELETE', { kode });
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
+            />
+          )}
+          {tab === 'ekspor' && <EksporTab data={data} busy={busy} onDownload={download} />}
+        </>
+      )}
+
+      {toast && <div className={`toast ${toast.err ? 'err' : ''}`}>{toast.text}</div>}
+    </div>
+  );
+}
+
+// ───────────────────────── Ringkasan ─────────────────────────
+
+function Stats({ data, onToggle }: { data: AppData; onToggle: (k: LevelKey, open: boolean) => void }) {
+  const count = (k: LevelKey) => data.submissions.filter((s) => s.level === k).length;
+  return (
+    <div className="stats">
+      {LEVELS.map((l) => {
+        const open = data.settings.levels[l.key].open;
+        return (
+          <div className="stat lv" key={l.key}>
+            <div className="n">{count(l.key)}</div>
+            <div className="t">{l.label}</div>
+            <label className="switch">
+              <input type="checkbox" checked={open} onChange={(e) => onToggle(l.key, e.target.checked)} />
+              {open ? 'Dibuka' : 'Ditutup'}
+            </label>
+          </div>
+        );
+      })}
+      <div className="stat">
+        <div className="n">{data.submissions.length}</div>
+        <div className="t">Total usulan · {data.groups.filter((g) => g.aktif).length} grup aktif</div>
+      </div>
+    </div>
+  );
+}
+
+// ───────────────────────── Usulan ─────────────────────────
+
+function UsulanTab({
+  data,
+  busy,
+  onDownload,
+  onDelete,
+}: {
+  data: AppData;
+  busy: boolean;
+  onDownload: (u: string) => void;
+  onDelete: (ids: string[]) => Promise<void>;
+}) {
+  const [level, setLevel] = useState('');
+  const [kode, setKode] = useState('');
+  const [q, setQ] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+
+  const gmap = useMemo(() => new Map(data.groups.map((g) => [g.kode, g])), [data.groups]);
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return [...data.submissions]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .filter((s) => (!level || s.level === level) && (!kode || s.kodeGrup === kode))
+      .filter(
+        (s) =>
+          !needle ||
+          [s.namaKandidat, s.namaPengusul, s.hpKandidat, s.hpPengusul, s.dapil, s.kabKotaAsal, s.kecamatanAsal, s.kodeGrup]
+            .join(' ')
+            .toLowerCase()
+            .includes(needle),
+      );
+  }, [data.submissions, level, kode, q]);
+
+  const shown = rows.slice(0, limit);
+  const allShownSelected = shown.length > 0 && shown.every((s) => sel.has(s.id));
+  const qs = new URLSearchParams({ ...(level && { level }), ...(kode && { kode }) }).toString();
+
+  return (
+    <>
+      <div className="toolbar">
+        <input type="search" placeholder="Cari nama, HP, dapil, kecamatan…" value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} />
+        <select value={level} onChange={(e) => { setLevel(e.target.value); setLimit(PAGE); }} aria-label="Tingkat">
+          <option value="">Semua tingkat</option>
+          {LEVELS.map((l) => (
+            <option key={l.key} value={l.key}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+        <select value={kode} onChange={(e) => { setKode(e.target.value); setLimit(PAGE); }} aria-label="Grup">
+          <option value="">Semua grup</option>
+          {data.groups.map((g) => (
+            <option key={g.kode} value={g.kode}>
+              {g.kode} · {g.nama}
+            </option>
+          ))}
+        </select>
+        <div className="grow" />
+        <button className="btn ghost sm" disabled={busy || !rows.length} onClick={() => onDownload(`/api/admin/export/rekap?${qs}`)}>
+          Unduh Rekap Excel ({rows.length})
+        </button>
+        <button className="btn ghost sm" disabled={busy || !rows.length || rows.length > 150} title={rows.length > 150 ? 'Maks 150 sekaligus; persempit filter' : ''} onClick={() => onDownload(`/api/admin/export/fj1?${qs}`)}>
+          Unduh FJ-1 (zip)
+        </button>
+        <button
+          className="btn danger sm"
+          disabled={!sel.size}
+          onClick={async () => {
+            if (!confirm(`Hapus ${sel.size} usulan terpilih? Tindakan ini tidak bisa dibatalkan.`)) return;
+            await onDelete([...sel]);
+            setSel(new Set());
+          }}
+        >
+          Hapus terpilih ({sel.size})
+        </button>
+      </div>
+
+      <div className="tablewrap">
+        {!rows.length ? (
+          <div className="empty">Belum ada usulan{level || kode || q ? ' pada filter ini' : ''}.</div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua yang tampil"
+                    checked={allShownSelected}
+                    onChange={(e) => {
+                      const n = new Set(sel);
+                      shown.forEach((s) => (e.target.checked ? n.add(s.id) : n.delete(s.id)));
+                      setSel(n);
+                    }}
+                  />
+                </th>
+                <th>Waktu (WIB)</th>
+                <th>Tingkat</th>
+                <th>Grup</th>
+                <th>Kandidat</th>
+                <th>JK / Usia</th>
+                <th>Pendidikan</th>
+                <th>HP kandidat</th>
+                <th>Dapil</th>
+                <th>Asal</th>
+                <th>Pengusul</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((s) => (
+                <Row key={s.id} s={s} g={gmap.get(s.kodeGrup)} checked={sel.has(s.id)} onCheck={(v) => { const n = new Set(sel); v ? n.add(s.id) : n.delete(s.id); setSel(n); }} busy={busy} onDownload={onDownload} />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {rows.length > shown.length && (
+        <div style={{ textAlign: 'center', marginTop: 12 }}>
+          <button className="btn ghost sm" onClick={() => setLimit((l) => l + PAGE)}>
+            Tampilkan {Math.min(PAGE, rows.length - shown.length)} lagi (dari {rows.length - shown.length} tersisa)
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Row({ s, g, checked, onCheck, busy, onDownload }: { s: Submission; g?: Group; checked: boolean; onCheck: (v: boolean) => void; busy: boolean; onDownload: (u: string) => void }) {
+  const asal = [s.kecamatanAsal, s.kabKotaAsal].filter(Boolean).join(', ');
+  return (
+    <tr>
+      <td><input type="checkbox" checked={checked} onChange={(e) => onCheck(e.target.checked)} aria-label={`Pilih ${s.namaKandidat}`} /></td>
+      <td>{wib(s.createdAt)}</td>
+      <td><span className="tag">{levelShort(s.level)}</span></td>
+      <td>
+        <b style={{ whiteSpace: 'nowrap' }}>{s.kodeGrup}</b>
+        <small>{g?.nama || '(kode tidak ada di daftar)'}</small>
+      </td>
+      <td><b>{s.namaKandidat || '—'}</b></td>
+      <td>
+        {s.jenisKelamin || '—'}
+        <small>{s.usia ? `${s.usia} th` : '—'}{s.tanggalLahir ? ` · ${s.tanggalLahir}` : ''}</small>
+      </td>
+      <td>{s.pendidikan || '—'}</td>
+      <td>{s.hpKandidat || '—'}</td>
+      <td>{s.dapil || '—'}</td>
+      <td>{asal || '—'}</td>
+      <td>
+        {s.namaPengusul}
+        <small>{s.hpPengusul}</small>
+      </td>
+      <td className="act">
+        <button className="btn ghost sm" disabled={busy} onClick={() => onDownload(`/api/admin/export/fj1?id=${encodeURIComponent(s.id)}`)}>
+          FJ-1
+        </button>
+      </td>
+    </tr>
+  );
+}
+
+// ───────────────────────── Kode Grup ─────────────────────────
+
+function GrupTab({
+  data,
+  busy,
+  onDownload,
+  onUpload,
+  onToggle,
+  onDelete,
+}: {
+  data: AppData;
+  busy: boolean;
+  onDownload: (u: string) => void;
+  onUpload: (f: File, mode: 'merge' | 'replace') => Promise<void>;
+  onToggle: (kode: string, aktif: boolean) => void;
+  onDelete: (kode: string) => void;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [mode, setMode] = useState<'merge' | 'replace'>('merge');
+  const [up, setUp] = useState(false);
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    data.submissions.forEach((s) => m.set(s.kodeGrup, (m.get(s.kodeGrup) || 0) + 1));
+    return m;
+  }, [data.submissions]);
+
+  return (
+    <>
+      <div className="card">
+        <h2>Unggah template kode grup</h2>
+        <p className="sub">Unduh template, isi kode grup, lalu unggah kembali. Kode yang sama akan diperbarui.</p>
+        <div className="toolbar">
+          <button className="btn ghost sm" disabled={busy} onClick={() => onDownload('/api/admin/groups/template')}>
+            Unduh template Excel
+          </button>
+          <input type="file" accept=".xlsx" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          <select value={mode} onChange={(e) => setMode(e.target.value as any)} aria-label="Mode unggah">
+            <option value="merge">Gabung (tambah / perbarui)</option>
+            <option value="replace">Ganti semua kode grup</option>
+          </select>
+          <button
+            className="btn sm"
+            disabled={!file || up}
+            onClick={async () => {
+              if (mode === 'replace' && !confirm('Semua kode grup lama akan diganti dengan isi berkas ini. Lanjutkan?')) return;
+              setUp(true);
+              await onUpload(file!, mode);
+              setUp(false);
+              setFile(null);
+            }}
+          >
+            {up ? 'Mengunggah…' : 'Unggah'}
+          </button>
+        </div>
+      </div>
+
+      <div className="tablewrap" style={{ marginTop: 16 }}>
+        {!data.groups.length ? (
+          <div className="empty">Belum ada kode grup. Unggah template di atas supaya pengusul bisa mengirim usulan.</div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Nama grup</th>
+                <th>Saluran</th>
+                <th>Kab/Kota</th>
+                <th>Provinsi</th>
+                <th>Usulan</th>
+                <th>Status</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {data.groups.map((g) => (
+                <tr key={g.kode}>
+                  <td style={{ whiteSpace: 'nowrap' }}><b>{g.kode}</b></td>
+                  <td>{g.nama}{g.keterangan ? <small>{g.keterangan}</small> : null}</td>
+                  <td>{g.saluran || '—'}</td>
+                  <td>{g.kabkota || '—'}</td>
+                  <td>{g.provinsi}</td>
+                  <td>{counts.get(g.kode) || 0}</td>
+                  <td>
+                    <label className="switch">
+                      <input type="checkbox" checked={g.aktif} onChange={(e) => onToggle(g.kode, e.target.checked)} />
+                      {g.aktif ? 'Aktif' : 'Nonaktif'}
+                    </label>
+                  </td>
+                  <td className="act">
+                    <button className="btn ghost sm" onClick={() => onDelete(g.kode)}>
+                      Hapus
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ───────────────────────── Ekspor ─────────────────────────
+
+function EksporTab({ data, busy, onDownload }: { data: AppData; busy: boolean; onDownload: (u: string) => void }) {
+  const [kode, setKode] = useState('');
+  const [level, setLevel] = useState<LevelKey>('dprd_kab');
+  const [tempat, setTempat] = useState('');
+  const [tanggal, setTanggal] = useState('');
+  const [rLevel, setRLevel] = useState('');
+
+  const n = useMemo(() => data.submissions.filter((s) => s.kodeGrup === kode && s.level === level).length, [data.submissions, kode, level]);
+
+  return (
+    <>
+      <div className="card">
+        <h2>BAJ-1 · Berita Acara Penjaringan</h2>
+        <p className="sub">Dibuat per grup dan per tingkat dari usulan yang sudah masuk. Daftar BCAD, ringkasan, dan nama daerah terisi otomatis.</p>
+        <div className="grid2">
+          <div className="field">
+            <label>Grup</label>
+            <select value={kode} onChange={(e) => setKode(e.target.value)}>
+              <option value="">— pilih grup —</option>
+              {data.groups.map((g) => (
+                <option key={g.kode} value={g.kode}>
+                  {g.kode} · {g.nama}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label>Tingkat</label>
+            <select value={level} onChange={(e) => setLevel(e.target.value as LevelKey)}>
+              {LEVELS.map((l) => (
+                <option key={l.key} value={l.key}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label>Tempat (opsional)</label>
+            <input type="text" value={tempat} onChange={(e) => setTempat(e.target.value)} placeholder="Mis. Bangkalan" />
+          </div>
+          <div className="field">
+            <label>Tanggal pelaksanaan (opsional)</label>
+            <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
+          </div>
+        </div>
+        <button
+          className="btn"
+          disabled={busy || !kode}
+          onClick={() => onDownload(`/api/admin/export/baj1?${new URLSearchParams({ kode, level, tempat, tanggal })}`)}
+        >
+          Unduh BAJ-1 (.docx){kode ? ` · ${n} BCAD` : ''}
+        </button>
+      </div>
+
+      <div className="card">
+        <h2>Rekap Excel &amp; FJ-1</h2>
+        <p className="sub">Rekap memakai urutan kolom yang sama dengan sheet “Rekap Data BCAD”. FJ-1 per kandidat juga bisa diunduh dari tab Usulan.</p>
+        <div className="toolbar">
+          <select value={rLevel} onChange={(e) => setRLevel(e.target.value)} aria-label="Tingkat">
+            <option value="">Semua tingkat</option>
+            {LEVELS.map((l) => (
+              <option key={l.key} value={l.key}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+          <button className="btn ghost" disabled={busy} onClick={() => onDownload(`/api/admin/export/rekap${rLevel ? `?level=${rLevel}` : ''}`)}>
+            Unduh Rekap (.xlsx)
+          </button>
+          <button className="btn ghost" disabled={busy} onClick={() => onDownload(`/api/admin/export/fj1${rLevel ? `?level=${rLevel}` : ''}`)}>
+            Unduh semua FJ-1 (.zip)
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

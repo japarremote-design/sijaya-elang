@@ -1,0 +1,30 @@
+{
+  "name": "sijaya-elang",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SIJAYA ELANG - Sistem Informasi Penjaringan dan Penyaringan Bakal Calon Anggota Dewan",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "embed": "node scripts/embed-templates.mjs",
+    "template": "node scripts/make-group-template.mjs"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.8",
+    "exceljs": "^4.4.0",
+    "jszip": "^3.10.1",
+    "next": "16.5.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}

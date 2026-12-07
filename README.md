@@ -1,0 +1,49 @@
+# SIJAYA ELANG
+
+Sistem Informasi Penjaringan dan Penyaringan Bakal Calon Anggota Dewan. *Kejayaan setinggi elang.*
+
+- `/` — formulir usulan (DPR RI, DPRD Provinsi Jawa Timur, DPRD Kabupaten/Kota)
+- `/admin` — dashboard: buka/tutup tiap tingkat, daftar usulan, kode grup (unggah template Excel), ekspor FJ-1, BAJ-1, dan Rekap Excel
+- Data disimpan di `data.json` pada repo GitHub (lewat GitHub API). Hosting: Vercel.
+
+## Pasang (sekali saja)
+
+1. **Dua repo GitHub, dua-duanya PRIVAT**
+   - `sijaya-elang` → isi folder ini.
+   - `sijaya-elang-data` → repo kosong untuk data (centang "Add a README" saat membuat). Dipisah supaya setiap usulan baru tidak memicu build ulang di Vercel dan data pribadi tidak bercampur dengan kode.
+2. **Token GitHub**: Settings → Developer settings → Fine-grained tokens → Generate. Repository access: *hanya* `sijaya-elang-data`. Permission: **Contents → Read and write**.
+3. **Vercel**: Add New → Project → impor `sijaya-elang`. Isi Environment Variables:
+
+   | Nama | Isi |
+   |---|---|
+   | `ADMIN_PASSWORD` | kata sandi dashboard |
+   | `SESSION_SECRET` | teks acak panjang |
+   | `GITHUB_TOKEN` | token di langkah 2 |
+   | `GITHUB_REPO` | `usernameanda/sijaya-elang-data` |
+   | `GITHUB_BRANCH` | `main` |
+   | `GITHUB_DATA_PATH` | `data.json` |
+
+4. Deploy, buka `/admin`, masuk, tab **Kode Grup** → unduh template → isi → unggah.
+
+`data.json` dibuat otomatis saat pertama kali ada data. Jika kode dan data ada di satu repo, `vercel.json` sudah melewati build ulang untuk commit yang hanya mengubah `data.json`.
+
+## Keluaran dokumen
+
+Dibuat dari templat di folder `templates/` (FJ-1 dan BAJ-1 blanko). Untuk mengganti kop/isi templat: ganti berkas di `templates/` lalu jalankan `npm run embed`, kemudian deploy ulang.
+
+- **FJ-1** per kandidat: tingkat, dapil, provinsi, saluran (dari data grup), pengusul, nama, jenis kelamin, usia/tanggal lahir, HP, pendidikan, dan "Asal: kecamatan, kab/kota" (di baris Alamat KTP). Bagian lain dibiarkan kosong untuk dilengkapi.
+- **BAJ-1** per grup + tingkat: ringkasan, daftar BCAD, nama daerah, dan tanggal/tempat bila diisi.
+- **Rekap Excel**: urutan kolom sama dengan sheet "Rekap Data BCAD", ditambah kolom kode grup, nama grup, asal kandidat, dan waktu usulan.
+
+## Uji lokal
+
+```
+npm install
+ADMIN_PASSWORD=uji npm run dev
+```
+Tanpa `GITHUB_*`, data disimpan di `.data/data.json` (hanya untuk uji coba).
+
+## Catatan keamanan
+
+- Repo data **harus privat**: berisi nama dan nomor HP.
+- Kode grup bertindak sebagai kunci pengisian; bagikan hanya ke pengusul yang berhak, dan nonaktifkan kode yang bocor lewat tab Kode Grup.

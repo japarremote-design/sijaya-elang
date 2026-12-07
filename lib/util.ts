@@ -1,0 +1,75 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { isAdmin } from './auth';
+
+export const json = (data: unknown, status = 200) =>
+  NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+
+export const fail = (message: string, status = 400) => json({ ok: false, error: message }, status);
+
+export function guard(req: NextRequest): NextResponse | null {
+  return isAdmin(req) ? null : fail('Belum masuk sebagai admin.', 401);
+}
+
+/** Rapikan teks: buang karakter kontrol, rapatkan spasi, batasi panjang. */
+export function clean(v: unknown, max = 200): string {
+  if (typeof v !== 'string') return v == null ? '' : String(v).slice(0, max);
+  return v
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+}
+
+export const normKode = (v: unknown) => clean(v, 40).replace(/\s+/g, '').toUpperCase();
+
+/** Normalisasi nomor HP Indonesia -> hanya angka, diawali 0. Mengembalikan '' bila kosong, null bila tidak valid. */
+export function normHp(v: unknown): string | null {
+  const raw = clean(v, 30);
+  if (!raw) return '';
+  let d = raw.replace(/[^\d+]/g, '');
+  if (d.startsWith('+62')) d = '0' + d.slice(3);
+  else if (d.startsWith('62') && d.length > 10) d = '0' + d.slice(2);
+  d = d.replace(/\D/g, '');
+  if (d.length < 9 || d.length > 15) return null;
+  if (!d.startsWith('0')) d = '0' + d;
+  return d;
+}
+
+export function ageFromDob(iso: string, now = new Date()): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return null;
+  const y = +m[1],
+    mo = +m[2],
+    d = +m[3];
+  let age = now.getFullYear() - y;
+  if (now.getMonth() + 1 < mo || (now.getMonth() + 1 === mo && now.getDate() < d)) age--;
+  return age;
+}
+
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+export { BULAN, HARI };
+
+export function fmtTanggal(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  if (!m) return '';
+  return `${+m[3]} ${BULAN[+m[2] - 1]} ${m[1]}`;
+}
+
+// Pembatas laju sederhana (per instance, cukup untuk menahan tebak-tebakan kode).
+const hits = new Map<string, number[]>();
+export function rateLimit(key: string, max: number, windowMs: number): boolean {
+  const now = Date.now();
+  const arr = (hits.get(key) || []).filter((t) => now - t < windowMs);
+  if (arr.length >= max) {
+    hits.set(key, arr);
+    return false;
+  }
+  arr.push(now);
+  hits.set(key, arr);
+  if (hits.size > 5000) hits.clear();
+  return true;
+}
+
+export const ipOf = (req: NextRequest) =>
+  req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
