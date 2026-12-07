@@ -60,3 +60,7 @@ Halaman pengisian memakai login per grup: **pengguna = kode grup**, **kata sandi
 ## Sandi grup dari Environment
 
 Isi `GROUP_SECRET` (teks acak, mis. 32 karakter) di Environment Variables Vercel lalu Redeploy. Sandi tiap grup jadi 6 karakter acak turunan dari kode + rahasia, dan bisa dilihat/disalin admin di tab **Kode Grup**. Mengganti `GROUP_SECRET` otomatis mengganti semua sandi. Bila kosong, sandi kembali ke kode grup dibalik.
+
+## Usulan saya (ubah usulan)
+
+Setelah masuk, tab **Usulan saya** menampilkan semua usulan grup itu. Tombol **Ubah** membuka formulir terisi; tingkat dan kode grup tidak bisa diubah, dan usulan hanya bisa diubah selama tingkatnya masih dibuka. Grup hanya bisa melihat dan mengubah usulannya sendiri.

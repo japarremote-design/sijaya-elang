@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { mutateData } from '@/lib/store';
-import { json, fail, clean, normKode, normHp, ageFromDob, rateLimit, ipOf } from '@/lib/util';
-import { LEVELS, PENDIDIKAN, JENIS_KELAMIN, SALURAN, LevelKey } from '@/lib/constants';
+import { json, fail, rateLimit, ipOf } from '@/lib/util';
+import { parseSubmission } from '@/lib/validate';
 import type { Submission } from '@/lib/types';
 import crypto from 'crypto';
 import { groupFromReq } from '@/lib/auth';
@@ -19,57 +19,17 @@ export async function POST(req: NextRequest) {
   }
   if (b?.website) return json({ ok: true, id: 'ok' }); // jebakan bot (honeypot)
 
-  const level = clean(b.level, 20) as LevelKey;
-  if (!LEVELS.some((l) => l.key === level)) return fail('Tingkat pemilihan tidak dikenal.');
-
   const kodeGrup = groupFromReq(req);
   if (!kodeGrup) return fail('Sesi habis. Silakan masuk lagi dengan kode grup.', 401);
-  const namaPengusul = clean(b.namaPengusul, 120);
-  const juruInput = clean(b.juruInput, 120);
-  const saluran = clean(b.saluran, 40);
-  if (saluran && !(SALURAN as readonly string[]).includes(saluran)) return fail('Jalur tidak dikenal.');
-  const hpPengusul = normHp(b.hpPengusul);
-  if (!namaPengusul) return fail('Nama pengusul wajib diisi.');
-  if (!hpPengusul) return fail('HP pengusul wajib diisi dengan nomor yang valid.');
-
-  const hpKandidat = normHp(b.hpKandidat);
-  if (hpKandidat === null) return fail('HP kandidat tidak valid.');
-
-  let jenisKelamin = clean(b.jenisKelamin, 20);
-  if (jenisKelamin && !(JENIS_KELAMIN as readonly string[]).includes(jenisKelamin)) return fail('Jenis kelamin tidak valid.');
-  let pendidikan = clean(b.pendidikan, 30);
-  if (pendidikan && !(PENDIDIKAN as readonly string[]).includes(pendidikan)) return fail('Pendidikan tidak valid.');
-
-  let tanggalLahir = clean(b.tanggalLahir, 10);
-  let usia = clean(b.usia, 3).replace(/\D/g, '');
-  if (tanggalLahir) {
-    const age = ageFromDob(tanggalLahir);
-    if (age === null || age < 15 || age > 110) return fail('Tanggal lahir tidak valid.');
-    usia = String(age);
-  } else if (usia) {
-    const n = Number(usia);
-    if (n < 15 || n > 110) return fail('Usia tidak valid.');
-  }
+  const parsed = parseSubmission(b);
+  if ('error' in parsed) return fail(parsed.error);
+  const level = parsed.value.level;
 
   const sub: Submission = {
     id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
     kodeGrup,
-    juruInput,
-    saluran,
-    namaPengusul,
-    hpPengusul,
-    namaKandidat: clean(b.namaKandidat, 120),
-    jenisKelamin,
-    tanggalLahir,
-    usia,
-    pendidikan,
-    hpKandidat: hpKandidat || '',
-    level,
-    dapil: clean(b.dapil, 80),
-    alasan: clean(b.alasan, 600),
-    kabKotaAsal: clean(b.kabKotaAsal, 80),
-    kecamatanAsal: clean(b.kecamatanAsal, 80),
+    ...parsed.value,
   };
 
   try {

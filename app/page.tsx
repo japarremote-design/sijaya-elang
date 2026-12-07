@@ -14,6 +14,7 @@ import {
   type LevelKey,
 } from '@/lib/constants';
 import { KECAMATAN_JATIM } from '@/lib/kecamatan';
+import type { Submission } from '@/lib/types';
 
 interface LevelState {
   key: LevelKey;
@@ -58,6 +59,10 @@ export default function Page() {
   const top = useRef<HTMLDivElement>(null);
   const namaRef = useRef<HTMLInputElement>(null);
   const [round, setRound] = useState(0);
+  const [view, setView] = useState<'form' | 'list'>('form');
+  const [mine, setMine] = useState<Submission[] | null>(null);
+  const [mineErr, setMineErr] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/public/config', { cache: 'no-store' })
@@ -123,7 +128,56 @@ export default function Page() {
     await fetch('/api/public/logout', { method: 'POST' }).catch(() => {});
     setMe(null);
     setDone(null);
+    setMine(null);
+    setEditing(null);
+    setView('form');
     count.current = 0;
+  }
+
+  async function loadMine() {
+    setMineErr('');
+    try {
+      const r = await fetch('/api/public/usulan', { cache: 'no-store' });
+      const j = await r.json();
+      if (!j.ok) {
+        if (r.status === 401) setMe(null);
+        throw new Error(j.error || 'Gagal memuat usulan.');
+      }
+      setMine(j.items);
+    } catch (err: any) {
+      setMineErr(err.message || 'Gagal memuat usulan.');
+    }
+  }
+
+  function startEdit(s: Submission) {
+    setEditing(s.id);
+    setLevel(s.level);
+    setPengusul({ juruInput: s.juruInput || '', saluran: s.saluran || '', namaPengusul: s.namaPengusul, hpPengusul: s.hpPengusul });
+    setKand({
+      namaKandidat: s.namaKandidat,
+      jenisKelamin: s.jenisKelamin,
+      tanggalLahir: s.tanggalLahir,
+      usia: s.usia,
+      pendidikan: s.pendidikan,
+      hpKandidat: s.hpKandidat,
+      dapil: s.dapil,
+      alasan: s.alasan || '',
+      kabKotaAsal: s.kabKotaAsal,
+      kecamatanAsal: s.kecamatanAsal,
+    });
+    setRound((n) => n + 1);
+    setError('');
+    setDone(null);
+    setView('form');
+    setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+  }
+
+  function cancelEdit() {
+    setEditing(null);
+    setKand({ ...blankKandidat });
+    setRound((n) => n + 1);
+    setError('');
+    setView('list');
   }
 
   async function submit(e: React.FormEvent) {
@@ -134,10 +188,10 @@ export default function Page() {
     if (!pengusul.hpPengusul.trim()) return setError('HP pengusul wajib diisi.');
     setSending(true);
     try {
-      const r = await fetch('/api/public/submit', {
-        method: 'POST',
+      const r = await fetch('/api/public/' + (editing ? 'usulan' : 'submit'), {
+        method: editing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...pengusul, ...kand, level, website }),
+        body: JSON.stringify(editing ? { ...pengusul, ...kand, level, id: editing } : { ...pengusul, ...kand, level, website }),
       });
       const j = await r.json();
       if (!j.ok) {
@@ -149,7 +203,18 @@ export default function Page() {
         const old = raw ? JSON.parse(raw) : {};
         localStorage.setItem(LS, JSON.stringify({ ...old, ...pengusul }));
       } catch {}
+      if (editing) {
+        setEditing(null);
+        setKand({ ...blankKandidat });
+        setRound((n) => n + 1);
+        setDone({ nama: kand.namaKandidat || '(tanpa nama)', count: -1 });
+        await loadMine();
+        setView('list');
+        top.current?.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
       count.current += 1;
+      setMine(null);
       setDone({ nama: kand.namaKandidat || '(tanpa nama)', count: count.current });
       setKand({ ...blankKandidat });
       setRound((n) => n + 1);
@@ -220,8 +285,60 @@ export default function Page() {
       )}
 
       {me && (
+        <div className="tabs" role="tablist">
+          <button type="button" className={`tab ${view === 'form' ? 'on' : ''}`} onClick={() => setView('form')}>
+            {editing ? 'Ubah usulan' : 'Isi usulan'}
+          </button>
+          <button
+            type="button"
+            className={`tab ${view === 'list' ? 'on' : ''}`}
+            onClick={() => {
+              setView('list');
+              loadMine();
+            }}
+          >
+            Usulan saya{mine ? ` (${mine.length})` : ''}
+          </button>
+        </div>
+      )}
+
+      {me && view === 'list' && (
+        <div className="card">
+          <h2>Usulan saya</h2>
+          <p className="sub">Usulan yang sudah dikirim oleh grup ini. Tekan <b>Ubah</b> untuk memperbaiki data.</p>
+          {done && done.count === -1 && (
+            <div className="alert ok" role="status">
+              Usulan <b>{done.nama}</b> berhasil diperbarui.
+            </div>
+          )}
+          {mineErr && <div className="alert err">{mineErr}</div>}
+          {!mine && !mineErr && <p className="hint">Memuat…</p>}
+          {mine && !mine.length && <p className="hint">Belum ada usulan dari grup ini.</p>}
+          {mine?.map((s) => {
+            const lv = levels?.find((l) => l.key === s.level);
+            return (
+              <div className="mine" key={s.id}>
+                <div>
+                  <b>{s.namaKandidat || '(tanpa nama)'}</b>
+                  <small>
+                    {lv?.label || s.level}
+                    {s.dapil ? ` · ${s.dapil}` : ''}
+                    {s.saluran ? ` · Jalur ${s.saluran}` : ''}
+                  </small>
+                  <small>Pengusul: {s.namaPengusul}{s.updatedAt ? ' · diubah' : ''}</small>
+                </div>
+                <button type="button" className="btn ghost sm" disabled={lv ? !lv.open : false} onClick={() => startEdit(s)} title={lv && !lv.open ? 'Tingkat ini sudah ditutup' : ''}>
+                  Ubah
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {me && view === 'form' && (
       <div className="card">
-        <h2>Usulan Bakal Calon Anggota Dewan</h2>
+        <h2>{editing ? 'Ubah usulan' : 'Usulan Bakal Calon Anggota Dewan'}</h2>
         <p className="sub">{APP_LONG}. Isi data usulan di bawah ini.</p>
 
         {loadErr && <div className="alert err">{loadErr}</div>}
@@ -236,7 +353,7 @@ export default function Page() {
                   type="button"
                   key={l.key}
                   className={`level ${level === l.key ? 'on' : ''}`}
-                  disabled={!l.open}
+                  disabled={!l.open || (!!editing && l.key !== level)}
                   onClick={() => {
                     setLevel(l.key);
                     setError('');
@@ -253,9 +370,9 @@ export default function Page() {
       </div>
       )}
 
-      {me && levels && cur?.open && (
+      {me && view === 'form' && levels && cur?.open && (
         <form className="card" onSubmit={submit} noValidate>
-          {done && (
+          {done && done.count > 0 && (
             <div className="alert ok" role="status">
               Usulan <b>{done.nama}</b> berhasil dikirim{done.count > 1 ? ` (${done.count} usulan pada sesi ini)` : ''}. Silakan isi usulan lain bila ada;
               data pengusul tetap terisi.
@@ -378,8 +495,13 @@ export default function Page() {
           </p>
           <div className="stickybar">
             <button className="btn block" type="submit" disabled={sending}>
-              {sending ? 'Mengirim…' : 'Kirim usulan'}
+              {sending ? 'Menyimpan…' : editing ? 'Simpan perubahan' : 'Kirim usulan'}
             </button>
+            {editing && (
+              <button className="btn ghost block" type="button" onClick={cancelEdit} style={{ marginTop: 8 }}>
+                Batal
+              </button>
+            )}
           </div>
         </form>
       )}

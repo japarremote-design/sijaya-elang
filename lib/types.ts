@@ -13,6 +13,7 @@ export interface Group {
 export interface Submission {
   id: string;
   createdAt: string; // ISO
+  updatedAt?: string; // ISO, bila pernah diubah
   kodeGrup: string;
   juruInput?: string; // nama juru input (yang mengetik/menginput data)
   saluran?: string; // jalur/saluran pengusul untuk usulan ini
