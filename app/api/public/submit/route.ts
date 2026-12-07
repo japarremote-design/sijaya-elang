@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
     hpKandidat: hpKandidat || '',
     level,
     dapil: clean(b.dapil, 80),
+    alasan: clean(b.alasan, 600),
     kabKotaAsal: clean(b.kabKotaAsal, 80),
     kecamatanAsal: clean(b.kecamatanAsal, 80),
   };

@@ -56,3 +56,7 @@ Halaman pengisian memakai login per grup: **pengguna = kode grup**, **kata sandi
 
 - **Juru input** = orang yang mengetik data (masuk lewat kode grup). **Pengusul** = orang yang mengusulkan kandidat. Keduanya diisi terpisah; nama juru input masuk ke kolom "Nama juru input" di Rekap.
 - **Jalur** (UPA, DPP, DPW, Dewan Pakar, dst.) dipilih per usulan di formulir. Jalur bawaan grup (opsional, diatur di tab Kode Grup) hanya jadi isian awal. Jalur usulan dipakai di FJ-1 (centang Saluran pengusul), BAJ-1, dan Rekap.
+
+## Sandi grup dari Environment
+
+Isi `GROUP_SECRET` (teks acak, mis. 32 karakter) di Environment Variables Vercel lalu Redeploy. Sandi tiap grup jadi 6 karakter acak turunan dari kode + rahasia, dan bisa dilihat/disalin admin di tab **Kode Grup**. Mengganti `GROUP_SECRET` otomatis mengganti semua sandi. Bila kosong, sandi kembali ke kode grup dibalik.

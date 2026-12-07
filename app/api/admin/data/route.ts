@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { readData, backendName } from '@/lib/store';
 import { json, fail, guard } from '@/lib/util';
+import { passwordOfKode, secretMode } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,7 +11,9 @@ export async function GET(req: NextRequest) {
   if (g) return g;
   try {
     const d = await readData({ fresh: true });
-    return json({ ok: true, backend: backendName(), data: d });
+    const sandi: Record<string, string> = {};
+    for (const g of d.groups) sandi[g.kode] = passwordOfKode(g.kode);
+    return json({ ok: true, backend: backendName(), data: d, sandi, sandiAman: secretMode() });
   } catch (e: any) {
     return fail(e?.message || 'Gagal membaca data.', 500);
   }

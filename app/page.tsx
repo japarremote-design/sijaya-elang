@@ -32,6 +32,7 @@ const blankKandidat = {
   pendidikan: '',
   hpKandidat: '',
   dapil: '',
+  alasan: '',
   kabKotaAsal: '',
   kecamatanAsal: '',
 };
@@ -363,6 +364,11 @@ export default function Page() {
               <label htmlFor="kc">Kecamatan asal kandidat</label>
               <Pick key={`kc-${kand.kabKotaAsal}-${round}`} id="kc" options={KECAMATAN_JATIM[kand.kabKotaAsal] || []} value={kand.kecamatanAsal} onChange={(v) => setKand((s) => ({ ...s, kecamatanAsal: v }))} placeholder={kand.kabKotaAsal ? 'Ketik nama kecamatan' : 'Pilih kabupaten/kota dulu'} />
             </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="al">Alasan diusulkan</label>
+            <textarea id="al" rows={3} maxLength={600} value={kand.alasan} onChange={(e) => setKand((s) => ({ ...s, alasan: e.target.value }))} placeholder="Jelaskan singkat mengapa kandidat ini diusulkan" style={{ width: '100%' }} />
           </div>
 
           <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} />

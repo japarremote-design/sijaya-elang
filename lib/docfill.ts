@@ -134,6 +134,7 @@ export async function buildFJ1(s: Submission, g?: Group): Promise<Buffer> {
 
   // B. Profil
   setValueAfter(doc, '1. Nama lengkap (sesuai KTP) *', s.namaKandidat);
+  setValueAfter(doc, '9. Alasan diusulkan *', s.alasan || '');
   checkOption(doc, '3. Jenis kelamin *', s.jenisKelamin);
   const asal = [s.kecamatanAsal && `Kec. ${s.kecamatanAsal}`, s.kabKotaAsal].filter(Boolean).join(', ');
   if (asal) setValueAfter(doc, '5. Alamat sesuai KTP *', `Asal: ${asal}`);

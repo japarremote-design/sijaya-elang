@@ -20,6 +20,8 @@ export default function AdminPage() {
   const [loginErr, setLoginErr] = useState('');
   const [data, setData] = useState<AppData | null>(null);
   const [backend, setBackend] = useState('');
+  const [sandi, setSandi] = useState<Record<string, string>>({});
+  const [sandiAman, setSandiAman] = useState(false);
   const [tab, setTab] = useState<Tab>('usulan');
   const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,6 +42,8 @@ export default function AdminPage() {
     setAuthed(true);
     setData(j.data);
     setBackend(j.backend);
+    setSandi(j.sandi || {});
+    setSandiAman(!!j.sandiAman);
   }, [say]);
 
   useEffect(() => {
@@ -210,6 +214,8 @@ export default function AdminPage() {
           {tab === 'grup' && (
             <GrupTab
               data={data}
+              sandi={sandi}
+              sandiAman={sandiAman}
               busy={busy}
               onDownload={download}
               onUpload={async (file, mode) => {
@@ -349,7 +355,7 @@ function UsulanTab({
       .filter(
         (s) =>
           !needle ||
-          [s.namaKandidat, s.namaPengusul, s.juruInput || '', s.saluran || '', s.hpKandidat, s.hpPengusul, s.dapil, s.kabKotaAsal, s.kecamatanAsal, s.kodeGrup]
+          [s.namaKandidat, s.alasan || '', s.namaPengusul, s.juruInput || '', s.saluran || '', s.hpKandidat, s.hpPengusul, s.dapil, s.kabKotaAsal, s.kecamatanAsal, s.kodeGrup]
             .join(' ')
             .toLowerCase()
             .includes(needle),
@@ -502,7 +508,10 @@ function Row({ s, g, checked, onCheck, busy, onDownload, onSetDapil }: { s: Subm
         <b style={{ whiteSpace: 'nowrap' }}>{s.kodeGrup}</b>
         <small>{g?.nama || '(kode tidak ada di daftar)'}</small>
       </td>
-      <td><b>{s.namaKandidat || '—'}</b></td>
+      <td>
+        <b>{s.namaKandidat || '—'}</b>
+        {s.alasan ? <small title={s.alasan}>Alasan: {s.alasan.length > 70 ? s.alasan.slice(0, 70) + '…' : s.alasan}</small> : null}
+      </td>
       <td>
         {s.jenisKelamin || '—'}
         <small>{s.usia ? `${s.usia} th` : '—'}{s.tanggalLahir ? ` · ${s.tanggalLahir}` : ''}</small>
@@ -570,7 +579,11 @@ function GrupTab({
   onSetSaluran,
   onDelete,
   onSaveList,
+  sandi,
+  sandiAman,
 }: {
+  sandi: Record<string, string>;
+  sandiAman: boolean;
   data: AppData;
   busy: boolean;
   onDownload: (u: string) => void;
@@ -583,6 +596,15 @@ function GrupTab({
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [up, setUp] = useState(false);
+  const [showSandi, setShowSandi] = useState(false);
+  const [copied, setCopied] = useState('');
+  const copy = async (text: string, tag: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(tag);
+      setTimeout(() => setCopied(''), 1500);
+    } catch {}
+  };
   const savedText = useMemo(() => data.groups.map((g) => (g.saluran ? `${g.kode}, ${g.nama}, ${g.saluran}` : `${g.kode}, ${g.nama}`)).join('\n'), [data.groups]);
   const [text, setText] = useState(savedText);
   useEffect(() => setText(savedText), [savedText]);
@@ -637,6 +659,25 @@ function GrupTab({
         </div>
       </div>
 
+      <div className="card" style={{ marginTop: 16 }}>
+        <h2>Kata sandi grup</h2>
+        {sandiAman ? (
+          <p className="sub">Sandi dibuat otomatis dari rahasia <b>GROUP_SECRET</b> di Environment Variables (6 karakter, tidak bisa ditebak dari kode). Kode yang sama selalu menghasilkan sandi yang sama.</p>
+        ) : (
+          <div className="alert info">
+            Sandi masih <b>kode grup dibalik</b> (mudah ditebak). Isi <b>GROUP_SECRET</b> di Environment Variables Vercel lalu Redeploy supaya sandi jadi acak dan aman.
+          </div>
+        )}
+        <div className="toolbar">
+          <button className="btn ghost sm" onClick={() => setShowSandi((v) => !v)}>
+            {showSandi ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+          </button>
+          <button className="btn ghost sm" disabled={!data.groups.length} onClick={() => copy(data.groups.map((g) => `${g.kode}\t${sandi[g.kode] || ''}`).join('\n'), '__all')}>
+            {copied === '__all' ? 'Tersalin' : 'Salin semua (kode + sandi)'}
+          </button>
+        </div>
+      </div>
+
       <div className="tablewrap" style={{ marginTop: 16 }}>
         {!data.groups.length ? (
           <div className="empty">Belum ada kode grup. Isi daftar di atas supaya pengusul bisa mengirim usulan.</div>
@@ -646,6 +687,7 @@ function GrupTab({
               <tr>
                 <th>Kode</th>
                 <th>Nama grup</th>
+                <th>Sandi</th>
                 <th>Jalur bawaan</th>
                 <th>Kab/Kota</th>
                 <th>Provinsi</th>
@@ -659,6 +701,12 @@ function GrupTab({
                 <tr key={g.kode}>
                   <td style={{ whiteSpace: 'nowrap' }}><b>{g.kode}</b></td>
                   <td>{g.nama}{g.keterangan ? <small>{g.keterangan}</small> : null}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <code>{showSandi ? sandi[g.kode] || '—' : '••••••'}</code>{' '}
+                    <button type="button" className="btn ghost sm" onClick={() => copy(sandi[g.kode] || '', g.kode)}>
+                      {copied === g.kode ? 'Tersalin' : 'Salin'}
+                    </button>
+                  </td>
                   <td>
                     <select value={g.saluran || ''} onChange={(e) => onSetSaluran(g.kode, e.target.value)} aria-label={`Jalur ${g.kode}`}>
                       <option value="">— pilih —</option>

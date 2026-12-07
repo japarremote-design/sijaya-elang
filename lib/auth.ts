@@ -43,10 +43,25 @@ export const cookieOptions = () => ({
 });
 
 // ───── Login pengusul (per kode grup) ─────
-// Nama pengguna = kode grup; kata sandi = kode grup dibalik (mis. AB123C -> C321BA).
+// Nama pengguna = kode grup; kata sandi: lihat passwordOfKode().
 export const GROUP_COOKIE = 'sj_grp';
 
-export const passwordOfKode = (kode: string) => kode.split('').reverse().join('');
+const SANDI_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // tanpa 0/O/1/I agar tidak membingungkan
+export const secretMode = () => !!process.env.GROUP_SECRET;
+
+/**
+ * Kata sandi grup.
+ * - Bila GROUP_SECRET diisi di Environment Variables: 6 karakter acak turunan (HMAC) dari kode + rahasia, tidak bisa ditebak dari kode.
+ * - Bila belum diisi: kode grup dibalik (mudah ditebak).
+ */
+export const passwordOfKode = (kode: string) => {
+  const s = process.env.GROUP_SECRET;
+  if (!s) return kode.split('').reverse().join('');
+  const h = crypto.createHmac('sha256', s).update(`sandi:${kode}`).digest();
+  let out = '';
+  for (let i = 0; i < 6; i++) out += SANDI_ALPHABET[h[i] % 32];
+  return out;
+};
 
 export function makeGroupToken(kode: string) {
   const body = `${Buffer.from(kode, 'utf8').toString('base64url')}.${Date.now() + TTL_MS}`;

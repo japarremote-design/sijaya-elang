@@ -26,6 +26,7 @@ export interface Submission {
   hpKandidat: string;
   level: LevelKey;
   dapil: string;
+  alasan?: string; // alasan diusulkan
   kabKotaAsal: string;
   kecamatanAsal: string;
 }

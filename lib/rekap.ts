@@ -107,6 +107,7 @@ export async function buildRekap(subs: Submission[], groups: Group[]): Promise<B
     v[6] = s.namaPengusul;
     v[7] = s.hpPengusul;
     v[10] = s.namaKandidat;
+    v[18] = s.alasan || '';
     v[12] = s.jenisKelamin;
     v[19] = s.usia ? Number(s.usia) : '';
     v[21] = fmtTanggal(s.tanggalLahir);
