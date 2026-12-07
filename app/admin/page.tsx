@@ -600,7 +600,7 @@ function GrupTab({
       <div className="card">
         <h2>Daftar kode grup</h2>
         <p className="sub">Satu grup per baris: <b>KODE</b>, <b>KODE, Nama grup</b>, atau <b>KODE, Nama grup, Jalur</b> (jalur: {SALURAN.slice(0, 4).join(', ')}, …, UPA, …). Bisa ditempel langsung dari Excel. Kode yang dihapus dari kotak ikut terhapus saat disimpan ({nIn} kode).</p>
-        <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={'26D101L, Nama grup\n26D601P'} style={{ width: '100%', fontFamily: 'ui-monospace, monospace' }} />
+        <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={'KODE, Nama grup, Jalur'} style={{ width: '100%', fontFamily: 'ui-monospace, monospace' }} />
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <button className="btn sm" disabled={busy || text.trim() === savedText.trim()} onClick={() => onSaveList(text, removing)}>
             Simpan daftar

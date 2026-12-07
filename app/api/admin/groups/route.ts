@@ -142,7 +142,7 @@ export async function PUT(req: NextRequest) {
     const prev = wanted.get(kode);
     wanted.set(kode, { nama: nama || prev?.nama || '', saluran: saluran ?? prev?.saluran });
   }
-  if (bad.length) return fail(`Kode tidak valid: ${bad.slice(0, 3).join(' | ')}. Pakai huruf/angka tanpa spasi, mis. 26D101L.`);
+  if (bad.length) return fail(`Kode tidak valid: ${bad.slice(0, 3).join(' | ')}. Pakai huruf/angka tanpa spasi, mis. AB123C.`);
   if (badSal.length) return fail(`Jalur tidak dikenal (${badSal.slice(0, 3).join(' | ')}). Pilihan: ${SALURAN.join(', ')}.`);
   if (wanted.size > 2000) return fail('Maksimal 2000 kode grup.');
   try {

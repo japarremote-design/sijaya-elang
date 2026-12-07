@@ -50,7 +50,7 @@ Tanpa `GITHUB_*`, data disimpan di `.data/data.json` (hanya untuk uji coba).
 
 ## Login pengusul
 
-Halaman pengisian memakai login per grup: **pengguna = kode grup**, **kata sandi = kode grup dibalik** (mis. `26D101L` → `L101D62`). Kolom sandi punya tombol Tampilkan/Sembunyikan. Kode grup yang dinonaktifkan di admin otomatis tidak bisa masuk atau mengirim.
+Halaman pengisian memakai login per grup: **pengguna = kode grup**, **kata sandi = kode grup dibalik** (mis. `AB123C` → `C321BA`). Kolom sandi punya tombol Tampilkan/Sembunyikan. Kode grup yang dinonaktifkan di admin otomatis tidak bisa masuk atau mengirim.
 
 ## Juru input dan jalur
 

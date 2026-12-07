@@ -190,7 +190,7 @@ export default function Page() {
           )}
           <div className="field">
             <label htmlFor="lkode">Kode grup</label>
-            <input id="lkode" type="text" autoCapitalize="characters" autoComplete="username" autoCorrect="off" spellCheck={false} value={lg.kode} onChange={(e) => setLg((x) => ({ ...x, kode: e.target.value }))} placeholder="Mis. 26D101L" />
+            <input id="lkode" type="text" autoCapitalize="characters" autoComplete="username" autoCorrect="off" spellCheck={false} value={lg.kode} onChange={(e) => setLg((x) => ({ ...x, kode: e.target.value }))} placeholder="Kode grup" />
           </div>
           <div className="field">
             <label htmlFor="lpw">Kata sandi</label>

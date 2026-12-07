@@ -43,7 +43,7 @@ export const cookieOptions = () => ({
 });
 
 // ───── Login pengusul (per kode grup) ─────
-// Nama pengguna = kode grup; kata sandi = kode grup dibalik (mis. 26D101L -> L101D62).
+// Nama pengguna = kode grup; kata sandi = kode grup dibalik (mis. AB123C -> C321BA).
 export const GROUP_COOKIE = 'sj_grp';
 
 export const passwordOfKode = (kode: string) => kode.split('').reverse().join('');
