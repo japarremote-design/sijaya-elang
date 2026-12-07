@@ -13,6 +13,7 @@ import {
   SALURAN,
   type LevelKey,
 } from '@/lib/constants';
+import { KECAMATAN_JATIM } from '@/lib/kecamatan';
 
 interface LevelState {
   key: LevelKey;
@@ -356,11 +357,11 @@ export default function Page() {
           <div className="grid2">
             <div className="field">
               <label htmlFor="kk">Kabupaten/kota asal kandidat</label>
-              <Pick key={`kk-${round}`} id="kk" options={KABKOTA_JATIM} value={kand.kabKotaAsal} onChange={(v) => setKand((s) => ({ ...s, kabKotaAsal: v }))} otherLabel="Lainnya (luar Jawa Timur)" placeholder="Ketik nama kabupaten/kota" />
+              <Pick key={`kk-${round}`} id="kk" options={KABKOTA_JATIM} value={kand.kabKotaAsal} onChange={(v) => setKand((s) => ({ ...s, kabKotaAsal: v, kecamatanAsal: v === s.kabKotaAsal ? s.kecamatanAsal : '' }))} otherLabel="Lainnya (luar Jawa Timur)" placeholder="Ketik nama kabupaten/kota" />
             </div>
             <div className="field">
               <label htmlFor="kc">Kecamatan asal kandidat</label>
-              <input id="kc" type="text" value={kand.kecamatanAsal} onChange={set('kecamatanAsal')} />
+              <Pick key={`kc-${kand.kabKotaAsal}-${round}`} id="kc" options={KECAMATAN_JATIM[kand.kabKotaAsal] || []} value={kand.kecamatanAsal} onChange={(v) => setKand((s) => ({ ...s, kecamatanAsal: v }))} placeholder={kand.kabKotaAsal ? 'Ketik nama kecamatan' : 'Pilih kabupaten/kota dulu'} />
             </div>
           </div>
 
