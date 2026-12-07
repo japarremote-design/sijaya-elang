@@ -76,10 +76,13 @@ export async function POST(req: NextRequest) {
       if (!d.settings.levels[level].open) throw new Error('__CLOSED__');
       const g = d.groups.find((x) => x.kode === kodeGrup);
       if (!g || !g.aktif) throw new Error('__NOGROUP__');
+      const list = d.settings.dapil?.[level] || [];
+      if (sub.dapil && list.length && !list.includes(sub.dapil)) throw new Error('__DAPIL__');
       d.submissions.push(sub);
     });
   } catch (e: any) {
     if (e?.message === '__CLOSED__') return fail('Pengisian untuk tingkat ini sedang ditutup.', 403);
+    if (e?.message === '__DAPIL__') return fail('Dapil tidak ada di daftar. Pilih dapil dari pilihan yang tersedia.', 400);
     if (e?.message === '__NOGROUP__') return fail('Kode grup tidak ditemukan atau tidak aktif.', 404);
     return fail(e?.message || 'Gagal menyimpan.', 500);
   }

@@ -351,7 +351,7 @@ export default function Page() {
           </div>
           <div className="field">
             <label htmlFor="dp">Dapil</label>
-            <Pick key={`dp-${level}-${round}`} id="dp" options={dapilList} value={kand.dapil} onChange={(v) => setKand((s) => ({ ...s, dapil: v }))} placeholder={levelMeta?.dapilHint} />
+            <Pick key={`dp-${level}-${round}`} id="dp" options={dapilList} allowOther={false} value={kand.dapil} onChange={(v) => setKand((s) => ({ ...s, dapil: v }))} placeholder={levelMeta?.dapilHint} />
           </div>
           <div className="grid2">
             <div className="field">
@@ -399,6 +399,7 @@ function Pick({
   value,
   onChange,
   otherLabel = 'Lainnya (ketik sendiri)',
+  allowOther = true,
   placeholder,
 }: {
   id: string;
@@ -406,13 +407,14 @@ function Pick({
   value: string;
   onChange: (v: string) => void;
   otherLabel?: string;
+  allowOther?: boolean;
   placeholder?: string;
 }) {
   const [other, setOther] = useState(false);
   if (!options.length) {
     return <input id={id} type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />;
   }
-  const showText = other || (value !== '' && !options.includes(value));
+  const showText = allowOther && (other || (value !== '' && !options.includes(value)));
   return (
     <>
       <select
@@ -435,7 +437,7 @@ function Pick({
             {o}
           </option>
         ))}
-        <option value="__other__">{otherLabel}</option>
+        {allowOther && <option value="__other__">{otherLabel}</option>}
       </select>
       {showText && <input type="text" autoFocus value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} style={{ marginTop: 8 }} />}
     </>
