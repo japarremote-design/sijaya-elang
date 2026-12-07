@@ -3,7 +3,7 @@ import { DAPIL_SUGGEST, type LevelKey } from './constants';
 export interface Group {
   kode: string; // selalu huruf besar, tanpa spasi di pinggir
   nama: string;
-  saluran: string;
+  saluran: string; // jalur bawaan grup (default di formulir), boleh kosong
   kabkota: string;
   provinsi: string;
   aktif: boolean;
@@ -14,6 +14,8 @@ export interface Submission {
   id: string;
   createdAt: string; // ISO
   kodeGrup: string;
+  juruInput?: string; // nama juru input (yang mengetik/menginput data)
+  saluran?: string; // jalur/saluran pengusul untuk usulan ini
   namaPengusul: string;
   hpPengusul: string;
   namaKandidat: string;

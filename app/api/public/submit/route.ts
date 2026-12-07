@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { mutateData } from '@/lib/store';
 import { json, fail, clean, normKode, normHp, ageFromDob, rateLimit, ipOf } from '@/lib/util';
-import { LEVELS, PENDIDIKAN, JENIS_KELAMIN, LevelKey } from '@/lib/constants';
+import { LEVELS, PENDIDIKAN, JENIS_KELAMIN, SALURAN, LevelKey } from '@/lib/constants';
 import type { Submission } from '@/lib/types';
 import crypto from 'crypto';
 import { groupFromReq } from '@/lib/auth';
@@ -25,6 +25,9 @@ export async function POST(req: NextRequest) {
   const kodeGrup = groupFromReq(req);
   if (!kodeGrup) return fail('Sesi habis. Silakan masuk lagi dengan kode grup.', 401);
   const namaPengusul = clean(b.namaPengusul, 120);
+  const juruInput = clean(b.juruInput, 120);
+  const saluran = clean(b.saluran, 40);
+  if (saluran && !(SALURAN as readonly string[]).includes(saluran)) return fail('Jalur tidak dikenal.');
   const hpPengusul = normHp(b.hpPengusul);
   if (!namaPengusul) return fail('Nama pengusul wajib diisi.');
   if (!hpPengusul) return fail('HP pengusul wajib diisi dengan nomor yang valid.');
@@ -52,6 +55,8 @@ export async function POST(req: NextRequest) {
     id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
     kodeGrup,
+    juruInput,
+    saluran,
     namaPengusul,
     hpPengusul,
     namaKandidat: clean(b.namaKandidat, 120),

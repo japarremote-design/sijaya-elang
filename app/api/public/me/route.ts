@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     const d = await readData();
     const g = d.groups.find((x) => x.kode === kode);
     if (!g || !g.aktif) return json({ ok: false });
-    return json({ ok: true, kode: g.kode, nama: g.nama });
+    return json({ ok: true, kode: g.kode, nama: g.nama, saluran: g.saluran || '' });
   } catch (e: any) {
     return fail(e?.message || 'Gagal.', 500);
   }

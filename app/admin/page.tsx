@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Logo from '@/components/Logo';
-import { APP_NAME, DAPIL_SUGGEST, LEVELS, levelLabel, levelShort, type LevelKey } from '@/lib/constants';
+import { APP_NAME, DAPIL_SUGGEST, LEVELS, SALURAN, levelLabel, levelShort, type LevelKey } from '@/lib/constants';
 import type { AppData, Group, Submission } from '@/lib/types';
 
 type Tab = 'usulan' | 'grup' | 'dapil' | 'ekspor';
@@ -239,6 +239,14 @@ export default function AdminPage() {
                   say(e.message, true);
                 }
               }}
+              onSetSaluran={async (kode, saluran) => {
+                try {
+                  await api('/api/admin/groups', 'PATCH', { kode, saluran });
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
               onToggle={async (kode, aktif) => {
                 try {
                   await api('/api/admin/groups', 'PATCH', { kode, aktif });
@@ -341,7 +349,7 @@ function UsulanTab({
       .filter(
         (s) =>
           !needle ||
-          [s.namaKandidat, s.namaPengusul, s.hpKandidat, s.hpPengusul, s.dapil, s.kabKotaAsal, s.kecamatanAsal, s.kodeGrup]
+          [s.namaKandidat, s.namaPengusul, s.juruInput || '', s.saluran || '', s.hpKandidat, s.hpPengusul, s.dapil, s.kabKotaAsal, s.kecamatanAsal, s.kodeGrup]
             .join(' ')
             .toLowerCase()
             .includes(needle),
@@ -507,7 +515,8 @@ function Row({ s, g, checked, onCheck, busy, onDownload, onSetDapil }: { s: Subm
       <td>{asal || '—'}</td>
       <td>
         {s.namaPengusul}
-        <small>{s.hpPengusul}</small>
+        <small>{s.hpPengusul}{s.saluran ? ` · Jalur ${s.saluran}` : ''}</small>
+        {s.juruInput ? <small>Juru input: {s.juruInput}</small> : null}
       </td>
       <td className="act">
         <button className="btn ghost sm" disabled={busy} onClick={() => onDownload(`/api/admin/export/fj1?id=${encodeURIComponent(s.id)}`)}>
@@ -558,6 +567,7 @@ function GrupTab({
   onDownload,
   onUpload,
   onToggle,
+  onSetSaluran,
   onDelete,
   onSaveList,
 }: {
@@ -567,12 +577,13 @@ function GrupTab({
   onSaveList: (text: string, removing: number) => Promise<void>;
   onUpload: (f: File, mode: 'merge' | 'replace') => Promise<void>;
   onToggle: (kode: string, aktif: boolean) => void;
+  onSetSaluran: (kode: string, saluran: string) => void;
   onDelete: (kode: string) => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [up, setUp] = useState(false);
-  const savedText = useMemo(() => data.groups.map((g) => `${g.kode}, ${g.nama}`).join('\n'), [data.groups]);
+  const savedText = useMemo(() => data.groups.map((g) => (g.saluran ? `${g.kode}, ${g.nama}, ${g.saluran}` : `${g.kode}, ${g.nama}`)).join('\n'), [data.groups]);
   const [text, setText] = useState(savedText);
   useEffect(() => setText(savedText), [savedText]);
   const codesIn = (t: string) => new Set(t.split(/\r?\n/).map((l) => l.split(/\t|,|;|\|/)[0].replace(/\s+/g, '').toUpperCase()).filter(Boolean));
@@ -588,7 +599,7 @@ function GrupTab({
     <>
       <div className="card">
         <h2>Daftar kode grup</h2>
-        <p className="sub">Satu grup per baris: <b>KODE</b> atau <b>KODE, Nama grup</b>. Bisa ditempel langsung dari Excel. Kode yang dihapus dari kotak ikut terhapus saat disimpan ({nIn} kode).</p>
+        <p className="sub">Satu grup per baris: <b>KODE</b>, <b>KODE, Nama grup</b>, atau <b>KODE, Nama grup, Jalur</b> (jalur: {SALURAN.slice(0, 4).join(', ')}, …, UPA, …). Bisa ditempel langsung dari Excel. Kode yang dihapus dari kotak ikut terhapus saat disimpan ({nIn} kode).</p>
         <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={'26D101L, Nama grup\n26D601P'} style={{ width: '100%', fontFamily: 'ui-monospace, monospace' }} />
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <button className="btn sm" disabled={busy || text.trim() === savedText.trim()} onClick={() => onSaveList(text, removing)}>
@@ -635,7 +646,7 @@ function GrupTab({
               <tr>
                 <th>Kode</th>
                 <th>Nama grup</th>
-                <th>Saluran</th>
+                <th>Jalur bawaan</th>
                 <th>Kab/Kota</th>
                 <th>Provinsi</th>
                 <th>Usulan</th>
@@ -648,7 +659,16 @@ function GrupTab({
                 <tr key={g.kode}>
                   <td style={{ whiteSpace: 'nowrap' }}><b>{g.kode}</b></td>
                   <td>{g.nama}{g.keterangan ? <small>{g.keterangan}</small> : null}</td>
-                  <td>{g.saluran || '—'}</td>
+                  <td>
+                    <select value={g.saluran || ''} onChange={(e) => onSetSaluran(g.kode, e.target.value)} aria-label={`Jalur ${g.kode}`}>
+                      <option value="">— pilih —</option>
+                      {SALURAN.map((x) => (
+                        <option key={x} value={x}>
+                          {x}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
                   <td>{g.kabkota || '—'}</td>
                   <td>{g.provinsi}</td>
                   <td>{counts.get(g.kode) || 0}</td>

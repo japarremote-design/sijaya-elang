@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const d = await readData();
     const g = d.groups.find((x) => x.kode === kode);
     if (!g || !g.aktif || sandi !== passwordOfKode(kode)) return fail('Kode grup atau kata sandi salah.', 401);
-    const res = NextResponse.json({ ok: true, kode: g.kode, nama: g.nama });
+    const res = NextResponse.json({ ok: true, kode: g.kode, nama: g.nama, saluran: g.saluran || '' });
     res.cookies.set(GROUP_COOKIE, makeGroupToken(g.kode), cookieOptions());
     return res;
   } catch (e: any) {

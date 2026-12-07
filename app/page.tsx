@@ -10,6 +10,7 @@ import {
   KABKOTA_JATIM,
   LEVELS,
   PENDIDIKAN,
+  SALURAN,
   type LevelKey,
 } from '@/lib/constants';
 
@@ -40,8 +41,8 @@ export default function Page() {
   const [loadErr, setLoadErr] = useState('');
   const [level, setLevel] = useState<LevelKey | ''>('');
 
-  const [pengusul, setPengusul] = useState({ namaPengusul: '', hpPengusul: '' });
-  const [me, setMe] = useState<{ kode: string; nama: string } | null | undefined>(undefined); // undefined = memeriksa sesi
+  const [pengusul, setPengusul] = useState({ juruInput: '', saluran: '', namaPengusul: '', hpPengusul: '' });
+  const [me, setMe] = useState<{ kode: string; nama: string; saluran: string } | null | undefined>(undefined); // undefined = memeriksa sesi
   const [lg, setLg] = useState({ kode: '', sandi: '' });
   const [showPw, setShowPw] = useState(false);
   const [lgErr, setLgErr] = useState('');
@@ -71,13 +72,16 @@ export default function Page() {
       const raw = localStorage.getItem(LS);
       if (raw) {
         const p = JSON.parse(raw);
-        setPengusul({ namaPengusul: p.namaPengusul || '', hpPengusul: p.hpPengusul || '' });
+        setPengusul({ juruInput: p.juruInput || '', saluran: p.saluran || '', namaPengusul: p.namaPengusul || '', hpPengusul: p.hpPengusul || '' });
         if (p.kodeGrup) setLg((s) => ({ ...s, kode: p.kodeGrup }));
       }
     } catch {}
     fetch('/api/public/me', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((j) => setMe(j.ok ? { kode: j.kode, nama: j.nama } : null))
+      .then((j) => {
+        setMe(j.ok ? { kode: j.kode, nama: j.nama, saluran: j.saluran || '' } : null);
+        if (j.ok && j.saluran) setPengusul((x) => (x.saluran ? x : { ...x, saluran: j.saluran }));
+      })
       .catch(() => setMe(null));
   }, []);
 
@@ -98,7 +102,8 @@ export default function Page() {
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || 'Gagal masuk.');
-      setMe({ kode: j.kode, nama: j.nama });
+      setMe({ kode: j.kode, nama: j.nama, saluran: j.saluran || '' });
+      if (j.saluran) setPengusul((x) => (x.saluran ? x : { ...x, saluran: j.saluran }));
       setLg((x) => ({ ...x, sandi: '' }));
       try {
         const raw = localStorage.getItem(LS);
@@ -260,11 +265,28 @@ export default function Page() {
             </div>
           )}
 
+          <div className="sect">Juru input</div>
+          <div className="field">
+            <label htmlFor="ji">Nama juru input (yang mengetik data ini)</label>
+            <input id="ji" type="text" autoComplete="name" value={pengusul.juruInput} onChange={(e) => setPengusul((s) => ({ ...s, juruInput: e.target.value }))} />
+          </div>
+
           <div className="sect">Pengusul</div>
+          <div className="field">
+            <label htmlFor="jl">Jalur pengusul</label>
+            <select id="jl" value={pengusul.saluran} onChange={(e) => setPengusul((s) => ({ ...s, saluran: e.target.value }))}>
+              <option value="">— pilih jalur —</option>
+              {SALURAN.map((x) => (
+                <option key={x} value={x}>
+                  {x}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="grid2">
             <div className="field">
               <label htmlFor="np">
-                Nama pengusul (penginput) <span className="req">*</span>
+                Nama pengusul <span className="req">*</span>
               </label>
               <input id="np" type="text" autoComplete="name" value={pengusul.namaPengusul} onChange={(e) => setPengusul((s) => ({ ...s, namaPengusul: e.target.value }))} />
             </div>

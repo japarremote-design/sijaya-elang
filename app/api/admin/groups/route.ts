@@ -3,6 +3,9 @@ import { mutateData } from '@/lib/store';
 import { parseGroupWorkbook } from '@/lib/groupsxlsx';
 import { json, fail, guard, normKode, clean } from '@/lib/util';
 import type { Group } from '@/lib/types';
+import { SALURAN } from '@/lib/constants';
+
+const findSaluran = (v: string) => (SALURAN as readonly string[]).find((s) => s.toLowerCase() === v.trim().toLowerCase());
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -71,10 +74,14 @@ export async function PATCH(req: NextRequest) {
   const kode = normKode(b?.kode);
   if (!kode) return fail('Kode grup tidak ada.');
   try {
-    await mutateData(`kode grup: ${kode} ${b.aktif ? 'aktif' : 'nonaktif'}`, (d) => {
+    await mutateData(`kode grup: ${kode} ${typeof b.saluran === 'string' ? 'jalur ' + b.saluran : b.aktif ? 'aktif' : 'nonaktif'}`, (d) => {
       const x = d.groups.find((y) => y.kode === kode);
       if (!x) throw new Error('Kode grup tidak ditemukan.');
-      x.aktif = !!b.aktif;
+      if (typeof b.saluran === 'string') {
+        const sal = b.saluran.trim() ? findSaluran(b.saluran) : '';
+        if (sal === undefined) throw new Error('Jalur/saluran tidak dikenal.');
+        x.saluran = sal;
+      } else x.aktif = !!b.aktif;
     });
     return json({ ok: true });
   } catch (e: any) {
@@ -101,7 +108,7 @@ export async function DELETE(req: NextRequest) {
   }
 }
 
-// Daftar kode grup dari kotak teks (seperti dapil): satu baris satu grup, "KODE" atau "KODE, Nama grup".
+// Daftar kode grup dari kotak teks (seperti dapil): satu baris satu grup, "KODE", "KODE, Nama grup", atau "KODE, Nama grup, Jalur".
 // Isi kotak = daftar lengkap: yang tidak ada di kotak dihapus; data lain (saluran, kab/kota, status) dipertahankan.
 export async function PUT(req: NextRequest) {
   const g = guard(req);
@@ -111,8 +118,9 @@ export async function PUT(req: NextRequest) {
     b = await req.json();
   } catch {}
   const lines = String(b?.text || '').split(/\r?\n/);
-  const wanted = new Map<string, string>();
+  const wanted = new Map<string, { nama: string; saluran?: string }>();
   const bad: string[] = [];
+  const badSal: string[] = [];
   for (const line of lines) {
     if (!line.trim()) continue;
     const parts = line.split(/\t|,|;|\|/);
@@ -121,9 +129,21 @@ export async function PUT(req: NextRequest) {
       bad.push(clean(line, 30));
       continue;
     }
-    if (!wanted.has(kode) || clean(parts.slice(1).join(' '), 120)) wanted.set(kode, clean(parts.slice(1).join(' '), 120));
+    const nama = clean(parts[1] || '', 120);
+    const salRaw = clean(parts[2] || '', 40);
+    let saluran: string | undefined;
+    if (salRaw) {
+      saluran = findSaluran(salRaw);
+      if (!saluran) {
+        badSal.push(`${kode}: ${salRaw}`);
+        continue;
+      }
+    }
+    const prev = wanted.get(kode);
+    wanted.set(kode, { nama: nama || prev?.nama || '', saluran: saluran ?? prev?.saluran });
   }
   if (bad.length) return fail(`Kode tidak valid: ${bad.slice(0, 3).join(' | ')}. Pakai huruf/angka tanpa spasi, mis. 26D101L.`);
+  if (badSal.length) return fail(`Jalur tidak dikenal (${badSal.slice(0, 3).join(' | ')}). Pilihan: ${SALURAN.join(', ')}.`);
   if (wanted.size > 2000) return fail('Maksimal 2000 kode grup.');
   try {
     const res = await mutateData(`kode grup: simpan daftar (${wanted.size})`, (d) => {
@@ -131,12 +151,12 @@ export async function PUT(req: NextRequest) {
       let added = 0,
         removed = 0;
       const next: Group[] = [];
-      for (const [kode, nama] of wanted) {
+      for (const [kode, w] of wanted) {
         const ex = old.get(kode);
-        if (ex) next.push({ ...ex, nama: nama || ex.nama });
+        if (ex) next.push({ ...ex, nama: w.nama || ex.nama, saluran: w.saluran ?? ex.saluran });
         else {
           added++;
-          next.push({ kode, nama: nama || `Grup ${kode}`, saluran: '', kabkota: '', provinsi: 'Jawa Timur', aktif: true });
+          next.push({ kode, nama: w.nama || `Grup ${kode}`, saluran: w.saluran || '', kabkota: '', provinsi: 'Jawa Timur', aktif: true });
         }
       }
       for (const k of old.keys()) if (!wanted.has(k)) removed++;

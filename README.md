@@ -51,3 +51,8 @@ Tanpa `GITHUB_*`, data disimpan di `.data/data.json` (hanya untuk uji coba).
 ## Login pengusul
 
 Halaman pengisian memakai login per grup: **pengguna = kode grup**, **kata sandi = kode grup dibalik** (mis. `26D101L` → `L101D62`). Kolom sandi punya tombol Tampilkan/Sembunyikan. Kode grup yang dinonaktifkan di admin otomatis tidak bisa masuk atau mengirim.
+
+## Juru input dan jalur
+
+- **Juru input** = orang yang mengetik data (masuk lewat kode grup). **Pengusul** = orang yang mengusulkan kandidat. Keduanya diisi terpisah; nama juru input masuk ke kolom "Nama juru input" di Rekap.
+- **Jalur** (UPA, DPP, DPW, Dewan Pakar, dst.) dipilih per usulan di formulir. Jalur bawaan grup (opsional, diatur di tab Kode Grup) hanya jadi isian awal. Jalur usulan dipakai di FJ-1 (centang Saluran pengusul), BAJ-1, dan Rekap.

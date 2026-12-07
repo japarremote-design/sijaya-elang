@@ -127,7 +127,8 @@ export async function buildFJ1(s: Submission, g?: Group): Promise<Buffer> {
   setValueAfter(doc, 'Provinsi', g?.provinsi || 'Jawa Timur');
   const kabForm = s.level === 'dprd_kab' ? g?.kabkota || s.kabKotaAsal : '';
   setValueAfter(doc, 'Kabupaten/kota (bila ada)', kabForm);
-  if (g?.saluran) checkOption(doc, 'Saluran pengusul *', g.saluran);
+  const sal = s.saluran || g?.saluran;
+  if (sal) checkOption(doc, 'Saluran pengusul *', sal);
   setValueAfter(doc, 'Nama lengkap pengusul / lembaga / masyarakat / PIC *', g ? `${s.namaPengusul} (${g.nama})` : s.namaPengusul);
   setValueAfter(doc, 'Nomor telepon pengusul *', s.hpPengusul);
 
@@ -275,7 +276,7 @@ function fillDaftar(doc: El, subs: Submission[], g?: Group) {
     if (s) {
       cellP(cells[1], s.namaKandidat);
       cellP(cells[2], s.dapil);
-      cellP(cells[3], g?.saluran || '');
+      cellP(cells[3], s.saluran || g?.saluran || '');
       const ket = [s.kecamatanAsal && `Kec. ${s.kecamatanAsal}`, s.kabKotaAsal].filter(Boolean).join(', ');
       cellP(cells[4], ket);
     } else {

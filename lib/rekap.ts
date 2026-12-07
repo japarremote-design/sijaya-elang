@@ -54,6 +54,7 @@ const COLS: { h: string; w: number }[] = [
   { h: 'Kab/kota asal kandidat', w: 22 },
   { h: 'Kecamatan asal kandidat', w: 22 },
   { h: 'Waktu usulan (WIB)', w: 18 },
+  { h: 'Nama juru input', w: 22 },
 ];
 
 const GREEN = 'FF1D4A38';
@@ -102,7 +103,7 @@ export async function buildRekap(subs: Submission[], groups: Group[]): Promise<B
     v[2] = s.dapil;
     v[3] = g?.provinsi || 'Jawa Timur';
     v[4] = s.level === 'dprd_kab' ? g?.kabkota || s.kabKotaAsal : '';
-    v[5] = g?.saluran || '';
+    v[5] = s.saluran || g?.saluran || '';
     v[6] = s.namaPengusul;
     v[7] = s.hpPengusul;
     v[10] = s.namaKandidat;
@@ -116,6 +117,7 @@ export async function buildRekap(subs: Submission[], groups: Group[]): Promise<B
     v[44] = s.kabKotaAsal;
     v[45] = s.kecamatanAsal;
     v[46] = wib(s.createdAt);
+    v[47] = s.juruInput || '';
     v.forEach((val, c) => {
       const cell = row.getCell(c + 1);
       cell.value = val as any;
