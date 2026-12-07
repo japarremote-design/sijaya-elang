@@ -5,7 +5,7 @@ import Logo from '@/components/Logo';
 import { APP_NAME, DAPIL_SUGGEST, LEVELS, levelLabel, levelShort, type LevelKey } from '@/lib/constants';
 import type { AppData, Group, Submission } from '@/lib/types';
 
-type Tab = 'usulan' | 'grup' | 'ekspor';
+type Tab = 'usulan' | 'grup' | 'dapil' | 'ekspor';
 const PAGE = 50;
 
 const wib = (iso: string) => {
@@ -172,6 +172,7 @@ export default function AdminPage() {
               [
                 ['usulan', `Usulan (${data.submissions.length})`],
                 ['grup', `Kode Grup (${data.groups.length})`],
+                ['dapil', 'Atur Dapil'],
                 ['ekspor', 'Ekspor Dokumen'],
               ] as [Tab, string][]
             ).map(([k, t]) => (
@@ -240,6 +241,21 @@ export default function AdminPage() {
                 if (!confirm(`Hapus kode grup ${kode}? Usulan yang sudah masuk tidak ikut terhapus.`)) return;
                 try {
                   await api('/api/admin/groups', 'DELETE', { kode });
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
+            />
+          )}
+          {tab === 'dapil' && (
+            <DapilTab
+              data={data}
+              busy={busy}
+              onSave={async (level, list) => {
+                try {
+                  await api('/api/admin/levels', 'POST', { dapilLevel: level, dapilList: list });
+                  say('Daftar dapil disimpan.');
                   await load();
                 } catch (e: any) {
                   say(e.message, true);
@@ -324,7 +340,7 @@ function UsulanTab({
 
   const dapilOptions = useMemo(() => {
     const set = new Set<string>();
-    (level ? DAPIL_SUGGEST[level as LevelKey] || [] : Object.values(DAPIL_SUGGEST).flat()).forEach((d) => set.add(d));
+    (level ? data.settings.dapil?.[level as LevelKey] || [] : Object.values(data.settings.dapil || {}).flat()).forEach((d) => set.add(d));
     data.submissions.forEach((s) => s.dapil && (!level || s.level === level) && set.add(s.dapil));
     return [...set];
   }, [data.submissions, level]);
@@ -489,6 +505,38 @@ function Row({ s, g, checked, onCheck, busy, onDownload, onSetDapil }: { s: Subm
         </button>
       </td>
     </tr>
+  );
+}
+
+// ───────────────────────── Atur Dapil ─────────────────────────
+
+function DapilTab({ data, busy, onSave }: { data: AppData; busy: boolean; onSave: (level: LevelKey, list: string) => Promise<void> }) {
+  const [text, setText] = useState<Record<string, string>>(() =>
+    Object.fromEntries(LEVELS.map((l) => [l.key, (data.settings.dapil?.[l.key] || []).join('\n')])),
+  );
+  return (
+    <div className="grid3">
+      {LEVELS.map((l) => {
+        const saved = (data.settings.dapil?.[l.key] || []).join('\n');
+        const dirty = text[l.key].trim() !== saved.trim();
+        const n = text[l.key].split(/\r?\n/).filter((x) => x.trim()).length;
+        return (
+          <div className="card" key={l.key}>
+            <h2>{l.label}</h2>
+            <p className="sub">Satu dapil per baris. Daftar ini jadi pilihan di formulir ({n} dapil).</p>
+            <textarea rows={12} value={text[l.key]} onChange={(e) => setText({ ...text, [l.key]: e.target.value })} placeholder={l.dapilHint} style={{ width: '100%' }} />
+            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              <button className="btn sm" disabled={busy || !dirty} onClick={() => onSave(l.key, text[l.key])}>
+                Simpan
+              </button>
+              <button className="btn ghost sm" disabled={busy} onClick={() => setText({ ...text, [l.key]: DAPIL_SUGGEST[l.key].join('\n') })}>
+                Isi bawaan
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

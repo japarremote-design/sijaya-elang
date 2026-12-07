@@ -1,4 +1,4 @@
-import type { LevelKey } from './constants';
+import { DAPIL_SUGGEST, type LevelKey } from './constants';
 
 export interface Group {
   kode: string; // selalu huruf besar, tanpa spasi di pinggir
@@ -33,6 +33,7 @@ export interface AppData {
   settings: {
     levels: Record<LevelKey, { open: boolean }>;
     closedMessage: string;
+    dapil: Record<LevelKey, string[]>; // daftar pilihan dapil per level, diatur admin
   };
   groups: Group[];
   submissions: Submission[];
@@ -47,6 +48,11 @@ export const emptyData = (): AppData => ({
       dprd_kab: { open: true },
     },
     closedMessage: 'Pengisian untuk tingkat ini sedang ditutup.',
+    dapil: {
+      dpr_ri: [...DAPIL_SUGGEST.dpr_ri],
+      dprd_prov: [...DAPIL_SUGGEST.dprd_prov],
+      dprd_kab: [...DAPIL_SUGGEST.dprd_kab],
+    },
   },
   groups: [],
   submissions: [],

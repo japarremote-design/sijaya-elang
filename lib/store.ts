@@ -31,6 +31,11 @@ function ghHeaders(extra: Record<string, string> = {}) {
 const GH_API = () => (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/, '');
 const ghUrl = () => `${GH_API()}/repos/${GH_REPO()}/contents/${GH_PATH().split('/').map(encodeURIComponent).join('/')}`;
 
+function dapilOf(raw: any, k: 'dpr_ri' | 'dprd_prov' | 'dprd_kab', base: AppData): string[] {
+  const v = raw?.settings?.dapil?.[k];
+  return Array.isArray(v) ? v.map((x: any) => String(x)) : base.settings.dapil[k];
+}
+
 function normalize(raw: any): AppData {
   const base = emptyData();
   if (!raw || typeof raw !== 'object') return base;
@@ -43,6 +48,11 @@ function normalize(raw: any): AppData {
         dprd_kab: { open: raw?.settings?.levels?.dprd_kab?.open !== false },
       },
       closedMessage: typeof raw?.settings?.closedMessage === 'string' ? raw.settings.closedMessage : base.settings.closedMessage,
+      dapil: {
+        dpr_ri: dapilOf(raw, 'dpr_ri', base),
+        dprd_prov: dapilOf(raw, 'dprd_prov', base),
+        dprd_kab: dapilOf(raw, 'dprd_kab', base),
+      },
     },
     groups: Array.isArray(raw.groups) ? raw.groups : [],
     submissions: Array.isArray(raw.submissions) ? raw.submissions : [],

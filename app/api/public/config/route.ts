@@ -11,7 +11,7 @@ export async function GET() {
     return json({
       ok: true,
       closedMessage: d.settings.closedMessage,
-      levels: LEVELS.map((l) => ({ key: l.key, label: l.label, open: d.settings.levels[l.key].open })),
+      levels: LEVELS.map((l) => ({ key: l.key, label: l.label, open: d.settings.levels[l.key].open, dapil: d.settings.dapil[l.key] })),
     });
   } catch (e: any) {
     return fail(e?.message || 'Gagal membaca konfigurasi.', 500);

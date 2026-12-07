@@ -14,11 +14,26 @@ export async function POST(req: NextRequest) {
     b = await req.json();
   } catch {}
   try {
-    const out = await mutateData('pengaturan: buka/tutup level', (d) => {
+    const out = await mutateData('pengaturan: level/dapil', (d) => {
       if (b.level) {
         const k = clean(b.level, 20) as LevelKey;
         if (!LEVELS.some((l) => l.key === k)) throw new Error('Level tidak dikenal.');
         d.settings.levels[k].open = !!b.open;
+      }
+      if (b.dapilLevel) {
+        const k = clean(b.dapilLevel, 20) as LevelKey;
+        if (!LEVELS.some((l) => l.key === k)) throw new Error('Level tidak dikenal.');
+        const raw: string[] = Array.isArray(b.dapilList) ? b.dapilList : String(b.dapilList || '').split(/\r?\n/);
+        const seen = new Set<string>();
+        const list: string[] = [];
+        for (const x of raw) {
+          const v = clean(String(x), 80);
+          if (v && !seen.has(v.toLowerCase())) {
+            seen.add(v.toLowerCase());
+            list.push(v);
+          }
+        }
+        d.settings.dapil[k] = list.slice(0, 200);
       }
       if (typeof b.closedMessage === 'string') d.settings.closedMessage = clean(b.closedMessage, 300) || d.settings.closedMessage;
       return d.settings;
