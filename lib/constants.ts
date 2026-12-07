@@ -21,7 +21,7 @@ export const LEVELS: { key: LevelKey; label: string; short: string; fjLabel: str
 export const levelLabel = (k: string) => LEVELS.find((l) => l.key === k)?.label ?? k;
 export const levelShort = (k: string) => LEVELS.find((l) => l.key === k)?.short ?? k;
 
-export const PENDIDIKAN = ['SD/sederajat', 'SMP/sederajat', 'SMA/sederajat', 'Diploma', 'S1/D4', 'S2', 'S3'] as const;
+export const PENDIDIKAN = ['SMA/sederajat', 'Diploma', 'S1/D4', 'S2', 'S3'] as const; // minimal SMA/sederajat
 
 export const SALURAN = [
   'MPP',
