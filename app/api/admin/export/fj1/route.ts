@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     const gmap = new Map(d.groups.map((x) => [x.kode, x]));
     const id = req.nextUrl.searchParams.get('id');
     if (id) {
-      const s = d.submissions.find((x) => x.id === id);
+      const s = d.submissions.find((x) => x.id === id && !x.deletedAt);
       if (!s) return fail('Usulan tidak ditemukan.', 404);
       const buf = await buildFJ1(s, gmap.get(s.kodeGrup));
       return new Response(new Uint8Array(buf), {
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     }
     const level = req.nextUrl.searchParams.get('level') || '';
     const kode = normKode(req.nextUrl.searchParams.get('kode') || '');
-    const subs = d.submissions.filter((s) => (!level || s.level === level) && (!kode || s.kodeGrup === kode));
+    const subs = d.submissions.filter((s) => !s.deletedAt && (!level || s.level === level) && (!kode || s.kodeGrup === kode));
     if (!subs.length) return fail('Tidak ada usulan pada pilihan ini.', 404);
     if (subs.length > 150) return fail('Terlalu banyak sekaligus (maks 150). Persempit dengan filter tingkat/grup.');
     const zip = new JSZip();

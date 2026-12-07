@@ -3,6 +3,7 @@ import { mutateData } from '@/lib/store';
 import { parseGroupWorkbook } from '@/lib/groupsxlsx';
 import { json, fail, guard, normKode, clean } from '@/lib/util';
 import type { Group } from '@/lib/types';
+import { catat } from '@/lib/log';
 import { SALURAN } from '@/lib/constants';
 
 const findSaluran = (v: string) => (SALURAN as readonly string[]).find((s) => s.toLowerCase() === v.trim().toLowerCase());
@@ -40,9 +41,15 @@ export async function POST(req: NextRequest) {
     const res = await mutateData(`kode grup: unggah ${parsed.groups.length} (${mode})`, (d) => {
       let added = 0,
         updated = 0;
+      const now = new Date().toISOString();
       if (mode === 'replace') {
-        d.groups = parsed.groups;
-        added = parsed.groups.length;
+        // yang tidak ada di berkas dipindah ke Sampah (bukan dihapus)
+        const baru = new Set(parsed.groups.map((x) => x.kode));
+        for (const x of d.groups) if (!baru.has(x.kode) && !x.deletedAt) { x.deletedAt = now; x.aktif = false; }
+        for (const ng of parsed.groups) {
+          const i = d.groups.findIndex((x) => x.kode === ng.kode);
+          if (i >= 0) { d.groups[i] = ng; updated++; } else { d.groups.push(ng); added++; }
+        }
       } else {
         for (const ng of parsed.groups) {
           const i = d.groups.findIndex((x) => x.kode === ng.kode);
@@ -55,7 +62,8 @@ export async function POST(req: NextRequest) {
           }
         }
       }
-      return { added, updated, total: d.groups.length };
+      catat(d, 'admin', 'grup.unggah', `${parsed.groups.length} kode`, `mode ${mode}: ${added} baru, ${updated} diperbarui`);
+      return { added, updated, total: d.groups.filter((x) => !x.deletedAt).length };
     });
     return json({ ok: true, ...res, skipped: parsed.skipped });
   } catch (e: any) {
@@ -63,7 +71,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// Ubah status / hapus satu kode grup
+// Ubah status / jalur / pulihkan satu kode grup
 export async function PATCH(req: NextRequest) {
   const g = guard(req);
   if (g) return g;
@@ -77,11 +85,20 @@ export async function PATCH(req: NextRequest) {
     await mutateData(`kode grup: ${kode} ${typeof b.saluran === 'string' ? 'jalur ' + b.saluran : b.aktif ? 'aktif' : 'nonaktif'}`, (d) => {
       const x = d.groups.find((y) => y.kode === kode);
       if (!x) throw new Error('Kode grup tidak ditemukan.');
-      if (typeof b.saluran === 'string') {
+      if (b.restore === true) {
+        delete x.deletedAt;
+        x.aktif = true;
+        catat(d, 'admin', 'grup.pulih', kode);
+      } else if (x.deletedAt) throw new Error('Kode grup ada di Sampah. Pulihkan dulu.');
+      else if (typeof b.saluran === 'string') {
         const sal = b.saluran.trim() ? findSaluran(b.saluran) : '';
         if (sal === undefined) throw new Error('Jalur/saluran tidak dikenal.');
+        catat(d, 'admin', 'grup.jalur', kode, `${x.saluran || '(kosong)'} → ${sal || '(kosong)'}`);
         x.saluran = sal;
-      } else x.aktif = !!b.aktif;
+      } else {
+        x.aktif = !!b.aktif;
+        catat(d, 'admin', x.aktif ? 'grup.aktif' : 'grup.nonaktif', kode);
+      }
     });
     return json({ ok: true });
   } catch (e: any) {
@@ -99,8 +116,12 @@ export async function DELETE(req: NextRequest) {
   const kode = normKode(b?.kode);
   if (!kode) return fail('Kode grup tidak ada.');
   try {
-    await mutateData(`kode grup: hapus ${kode}`, (d) => {
-      d.groups = d.groups.filter((y) => y.kode !== kode);
+    await mutateData(`kode grup ke sampah: ${kode}`, (d) => {
+      const x = d.groups.find((y) => y.kode === kode);
+      if (!x || x.deletedAt) return;
+      x.deletedAt = new Date().toISOString();
+      x.aktif = false;
+      catat(d, 'admin', 'grup.hapus', kode, x.nama);
     });
     return json({ ok: true });
   } catch (e: any) {
@@ -148,20 +169,38 @@ export async function PUT(req: NextRequest) {
   try {
     const res = await mutateData(`kode grup: simpan daftar (${wanted.size})`, (d) => {
       const old = new Map(d.groups.map((x) => [x.kode, x]));
+      const now = new Date().toISOString();
       let added = 0,
-        removed = 0;
+        removed = 0,
+        restored = 0;
       const next: Group[] = [];
       for (const [kode, w] of wanted) {
         const ex = old.get(kode);
-        if (ex) next.push({ ...ex, nama: w.nama || ex.nama, saluran: w.saluran ?? ex.saluran });
-        else {
+        if (ex) {
+          const g2: Group = { ...ex, nama: w.nama || ex.nama, saluran: w.saluran ?? ex.saluran };
+          if (ex.deletedAt) {
+            delete g2.deletedAt;
+            g2.aktif = true;
+            restored++;
+          }
+          next.push(g2);
+        } else {
           added++;
           next.push({ kode, nama: w.nama || `Grup ${kode}`, saluran: w.saluran || '', kabkota: '', provinsi: 'Jawa Timur', aktif: true });
         }
       }
-      for (const k of old.keys()) if (!wanted.has(k)) removed++;
+      // yang tidak ada di daftar dipindah ke Sampah (bukan dihapus)
+      for (const [k, ex] of old) {
+        if (wanted.has(k)) continue;
+        if (ex.deletedAt) next.push(ex);
+        else {
+          removed++;
+          next.push({ ...ex, deletedAt: now, aktif: false });
+        }
+      }
       d.groups = next;
-      return { added, removed, total: next.length };
+      catat(d, 'admin', 'grup.daftar', `${wanted.size} kode`, `${added} baru, ${removed} ke sampah, ${restored} dipulihkan`);
+      return { added, removed, restored, total: wanted.size };
     });
     return json({ ok: true, ...res });
   } catch (e: any) {

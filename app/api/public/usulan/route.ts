@@ -3,6 +3,7 @@ import { mutateData, readData } from '@/lib/store';
 import { json, fail, rateLimit, ipOf } from '@/lib/util';
 import { groupFromReq } from '@/lib/auth';
 import { parseSubmission, requiredFor } from '@/lib/validate';
+import { catat, kolomBerubah } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
   try {
     const d = await readData({ fresh: true });
     const items = d.submissions
-      .filter((s) => s.kodeGrup === kode)
+      .filter((s) => s.kodeGrup === kode && !s.deletedAt)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return json({ ok: true, items });
   } catch (e: any) {
@@ -41,13 +42,15 @@ export async function PATCH(req: NextRequest) {
       if ('error' in parsed) throw new Error('__INVALID__' + parsed.error);
       const g = d.groups.find((x) => x.kode === kode);
       if (!g || !g.aktif) throw new Error('__NOGROUP__');
-      const s = d.submissions.find((x) => x.id === id && x.kodeGrup === kode);
+      const s = d.submissions.find((x) => x.id === id && x.kodeGrup === kode && !x.deletedAt);
       if (!s) throw new Error('__NOTFOUND__');
       if (!d.settings.levels[s.level].open) throw new Error('__CLOSED__');
       const list = d.settings.dapil?.[s.level] || [];
       if (parsed.value.dapil && list.length && !list.includes(parsed.value.dapil) && parsed.value.dapil !== s.dapil) throw new Error('__DAPIL__');
       // tingkat tidak boleh diubah; kode grup dan waktu kirim tetap
+      const before = JSON.parse(JSON.stringify(s));
       Object.assign(s, parsed.value, { level: s.level, updatedAt: new Date().toISOString() });
+      catat(d, `grup:${kode}`, 'usulan.ubah', s.namaKandidat || '(tanpa nama)', kolomBerubah(before, s) || 'tanpa perubahan data');
       return s;
     });
     return json({ ok: true, item: saved });

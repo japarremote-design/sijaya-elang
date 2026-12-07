@@ -72,3 +72,7 @@ Semua kolom Rekap tampil di formulir (lihat `lib/fields.ts`). Admin mengatur kol
 ## User per jalur
 
 Satu kali, sistem membuat satu user untuk tiap jalur (mis. `UPA`, `DPC`, `ORGANISASI-SAYAP`) di samping kode grup yang sudah ada. Sandi mengikuti aturan yang sama (lihat `GROUP_SECRET`). Admin bebas menghapus atau mengubahnya di tab Kode Grup.
+
+## Sampah dan riwayat aktivitas
+
+Menghapus usulan atau kode grup hanya memindahkannya ke tab **Sampah** (soft delete): tidak ikut Rekap, FJ-1, BAJ-1, tidak tampil bagi pengusul, dan grup yang dibuang tidak bisa masuk. Semuanya bisa dipulihkan. Tab **Riwayat** mencatat perubahan data (usulan baru/diubah/dibuang/dipulihkan, dapil, kode grup, pengaturan, masuknya admin) sampai 1500 catatan terakhir. Unduhan dokumen dan masuknya pengusul tidak dicatat supaya tidak membebani penyimpanan.

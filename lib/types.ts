@@ -9,6 +9,7 @@ export interface Group {
   provinsi: string;
   aktif: boolean;
   keterangan?: string;
+  deletedAt?: string; // soft delete: disembunyikan, bisa dipulihkan
 }
 
 export interface Submission {
@@ -32,6 +33,16 @@ export interface Submission {
   kabKotaAsal: string;
   kecamatanAsal: string;
   extra?: Record<string, string>; // kolom tambahan (lihat lib/fields.ts)
+  deletedAt?: string; // soft delete: disembunyikan, bisa dipulihkan
+  deletedBy?: string;
+}
+
+export interface LogEntry {
+  at: string; // ISO
+  aktor: string; // 'admin' | 'grup:KODE'
+  aksi: string; // mis. usulan.tambah
+  objek: string; // ringkas: nama kandidat / kode grup / pengaturan
+  rincian?: string;
 }
 
 export interface AppData {
@@ -47,6 +58,7 @@ export interface AppData {
   };
   groups: Group[];
   submissions: Submission[];
+  log: LogEntry[]; // riwayat aktivitas (terbaru di akhir, dibatasi LOG_MAX)
 }
 
 export const emptyData = (): AppData => ({
@@ -68,4 +80,5 @@ export const emptyData = (): AppData => ({
   },
   groups: [],
   submissions: [],
+  log: [],
 });

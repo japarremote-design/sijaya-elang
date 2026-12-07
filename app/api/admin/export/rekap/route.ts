@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     const d = await readData({ fresh: true });
     const level = req.nextUrl.searchParams.get('level') || '';
     const kode = normKode(req.nextUrl.searchParams.get('kode') || '');
-    const subs = d.submissions.filter((s) => (!level || s.level === level) && (!kode || s.kodeGrup === kode));
+    const subs = d.submissions.filter((s) => !s.deletedAt && (!level || s.level === level) && (!kode || s.kodeGrup === kode));
     const buf = await buildRekap(subs, d.groups);
     const stamp = new Date().toISOString().slice(0, 10);
     return new Response(new Uint8Array(buf), {

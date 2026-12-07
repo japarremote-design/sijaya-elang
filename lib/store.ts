@@ -82,6 +82,7 @@ function normalize(raw: any): AppData {
       },
     },
     groups,
+    log: Array.isArray(raw.log) ? raw.log.filter((e: any) => e && typeof e.at === 'string' && typeof e.aksi === 'string').slice(-1500) : [],
     submissions: Array.isArray(raw.submissions) ? raw.submissions : [],
   };
 }

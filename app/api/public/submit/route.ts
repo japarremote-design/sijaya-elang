@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server';
 import { mutateData } from '@/lib/store';
 import { json, fail, rateLimit, ipOf } from '@/lib/util';
 import { parseSubmission, requiredFor } from '@/lib/validate';
+import { catat } from '@/lib/log';
+import { levelShort } from '@/lib/constants';
 import type { Submission } from '@/lib/types';
 import crypto from 'crypto';
 import { groupFromReq } from '@/lib/auth';
@@ -36,6 +38,7 @@ export async function POST(req: NextRequest) {
       const list = d.settings.dapil?.[level] || [];
       if (sub.dapil && list.length && !list.includes(sub.dapil)) throw new Error('__DAPIL__');
       d.submissions.push(sub);
+      catat(d, `grup:${kodeGrup}`, 'usulan.tambah', sub.namaKandidat || '(tanpa nama)', levelShort(level));
     });
   } catch (e: any) {
     if (String(e?.message).startsWith('__INVALID__')) return fail(String(e.message).slice(11), 400);

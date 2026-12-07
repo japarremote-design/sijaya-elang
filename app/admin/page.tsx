@@ -5,9 +5,9 @@ import Logo from '@/components/Logo';
 import { usePopup } from '@/components/Popup';
 import { APP_NAME, DAPIL_SUGGEST, LEVELS, SALURAN, levelLabel, levelShort, type LevelKey } from '@/lib/constants';
 import { FIELDS, SECTIONS, defaultRequiredMap } from '@/lib/fields';
-import type { AppData, Group, Submission } from '@/lib/types';
+import type { AppData, Group, LogEntry, Submission } from '@/lib/types';
 
-type Tab = 'usulan' | 'grup' | 'dapil' | 'kolom' | 'ekspor';
+type Tab = 'usulan' | 'grup' | 'dapil' | 'kolom' | 'ekspor' | 'sampah' | 'riwayat';
 const PAGE = 50;
 
 const wib = (iso: string) => {
@@ -20,6 +20,10 @@ export default function AdminPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [pw, setPw] = useState('');
   const [data, setData] = useState<AppData | null>(null);
+  // soft delete: tampilan biasa hanya memuat yang belum dibuang; yang dibuang ada di tab Sampah
+  const live = useMemo(() => (data ? { ...data, submissions: data.submissions.filter((s) => !s.deletedAt), groups: data.groups.filter((g) => !g.deletedAt) } : null), [data]);
+  const trashSubs = useMemo(() => (data ? data.submissions.filter((s) => s.deletedAt) : []), [data]);
+  const trashGroups = useMemo(() => (data ? data.groups.filter((g) => g.deletedAt) : []), [data]);
   const [backend, setBackend] = useState('');
   const [sandi, setSandi] = useState<Record<string, string>>({});
   const [sandiAman, setSandiAman] = useState(false);
@@ -166,15 +170,17 @@ export default function AdminPage() {
         <p className="hint">Data belum termuat.</p>
       ) : (
         <>
-          <Stats data={data} onToggle={toggleLevel} />
+          <Stats data={live!} onToggle={toggleLevel} />
           <div className="tabs" role="tablist">
             {(
               [
-                ['usulan', `Usulan (${data.submissions.length})`],
-                ['grup', `Kode Grup (${data.groups.length})`],
+                ['usulan', `Usulan (${live!.submissions.length})`],
+                ['grup', `Kode Grup (${live!.groups.length})`],
                 ['dapil', 'Atur Dapil'],
                 ['kolom', 'Atur Kolom'],
                 ['ekspor', 'Ekspor Dokumen'],
+                ['sampah', `Sampah (${trashSubs.length + trashGroups.length})`],
+                ['riwayat', 'Riwayat'],
               ] as [Tab, string][]
             ).map(([k, t]) => (
               <button key={k} className={`tab ${tab === k ? 'on' : ''}`} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
@@ -185,7 +191,7 @@ export default function AdminPage() {
 
           {tab === 'usulan' && (
             <UsulanTab
-              data={data}
+              data={live!}
               busy={busy}
               onDownload={download}
               onSetDapil={async (ids, dapil) => {
@@ -200,7 +206,7 @@ export default function AdminPage() {
               onDelete={async (ids) => {
                 try {
                   const j = await api('/api/admin/submissions', 'DELETE', { ids });
-                  say(`${j.deleted} usulan dihapus.`);
+                  say(`${j.deleted} usulan dipindah ke Sampah (bisa dipulihkan).`);
                   await load();
                 } catch (e: any) {
                   say(e.message, true);
@@ -210,7 +216,7 @@ export default function AdminPage() {
           )}
           {tab === 'grup' && (
             <GrupTab
-              data={data}
+              data={live!}
               sandi={sandi}
               sandiAman={sandiAman}
               busy={busy}
@@ -233,10 +239,10 @@ export default function AdminPage() {
                 }
               }}
               onSaveList={async (text, removing) => {
-                if (removing > 0 && !(await ask(`${removing} kode grup akan dihapus (usulan yang sudah masuk tidak ikut terhapus).`, { title: 'Hapus kode grup?', okLabel: 'Ya, hapus', danger: true }))) return;
+                if (removing > 0 && !(await ask(`${removing} kode grup akan dipindah ke Sampah dan tidak bisa masuk lagi, tapi bisa dipulihkan. Usulan yang sudah masuk tetap ada.`, { title: 'Pindahkan ke Sampah?', okLabel: 'Ya, pindahkan', danger: true }))) return;
                 try {
                   const j = await api('/api/admin/groups', 'PUT', { text });
-                  say(`Daftar kode grup disimpan: ${j.added} baru, ${j.removed} dihapus, total ${j.total}.`);
+                  say(`Daftar kode grup disimpan: ${j.added} baru, ${j.removed} ke Sampah${j.restored ? `, ${j.restored} dipulihkan` : ''}, total ${j.total}.`);
                   await load();
                 } catch (e: any) {
                   say(e.message, true);
@@ -259,9 +265,10 @@ export default function AdminPage() {
                 }
               }}
               onDelete={async (kode) => {
-                if (!(await ask(`Hapus kode grup ${kode}? Usulan yang sudah masuk tidak ikut terhapus.`, { title: 'Hapus kode grup?', okLabel: 'Ya, hapus', danger: true }))) return;
+                if (!(await ask(`Pindahkan kode grup ${kode} ke Sampah? Grup tidak bisa masuk lagi, tapi bisa dipulihkan. Usulan yang sudah masuk tetap ada.`, { title: 'Pindahkan ke Sampah?', okLabel: 'Ya, pindahkan', danger: true }))) return;
                 try {
                   await api('/api/admin/groups', 'DELETE', { kode });
+                  say(`Kode grup ${kode} dipindah ke Sampah.`);
                   await load();
                 } catch (e: any) {
                   say(e.message, true);
@@ -271,7 +278,7 @@ export default function AdminPage() {
           )}
           {tab === 'dapil' && (
             <DapilTab
-              data={data}
+              data={live!}
               busy={busy}
               onSave={async (level, list) => {
                 try {
@@ -286,7 +293,7 @@ export default function AdminPage() {
           )}
           {tab === 'kolom' && (
             <KolomTab
-              data={data}
+              data={live!}
               busy={busy}
               onSave={async (requiredMap) => {
                 try {
@@ -299,9 +306,35 @@ export default function AdminPage() {
               }}
             />
           )}
+          {tab === 'sampah' && (
+            <SampahTab
+              subs={trashSubs}
+              groups={trashGroups}
+              busy={busy}
+              onRestoreSubs={async (ids) => {
+                try {
+                  const j = await api('/api/admin/submissions', 'PATCH', { ids, restore: true });
+                  say(`${j.restored} usulan dipulihkan.`);
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
+              onRestoreGroup={async (kode) => {
+                try {
+                  await api('/api/admin/groups', 'PATCH', { kode, restore: true });
+                  say(`Kode grup ${kode} dipulihkan.`);
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
+            />
+          )}
+          {tab === 'riwayat' && <RiwayatTab log={data.log || []} />}
           {tab === 'ekspor' && (
             <EksporTab
-              data={data}
+              data={live!}
               busy={busy}
               onDownload={download}
               onSaveBaj={async (baj) => {
@@ -435,12 +468,12 @@ function UsulanTab({
           className="btn danger sm"
           disabled={!sel.size}
           onClick={async () => {
-            if (!(await ask(`Hapus ${sel.size} usulan terpilih? Tindakan ini tidak bisa dibatalkan.`, { title: 'Hapus usulan?', okLabel: 'Ya, hapus', danger: true }))) return;
+            if (!(await ask(`Pindahkan ${sel.size} usulan terpilih ke Sampah? Bisa dipulihkan kapan saja dari tab Sampah.`, { title: 'Pindahkan ke Sampah?', okLabel: 'Ya, pindahkan', danger: true }))) return;
             await onDelete([...sel]);
             setSel(new Set());
           }}
         >
-          Hapus terpilih ({sel.size})
+          Buang terpilih ({sel.size})
         </button>
       </div>
 
@@ -685,13 +718,13 @@ function GrupTab({
     <>
       <div className="card">
         <h2>Daftar kode grup</h2>
-        <p className="sub">Satu grup per baris: <b>KODE</b>, <b>KODE, Nama grup</b>, atau <b>KODE, Nama grup, Jalur</b> (jalur: {SALURAN.slice(0, 4).join(', ')}, …, UPA, …). Bisa ditempel langsung dari Excel. Kode yang dihapus dari kotak ikut terhapus saat disimpan ({nIn} kode).</p>
+        <p className="sub">Satu grup per baris: <b>KODE</b>, <b>KODE, Nama grup</b>, atau <b>KODE, Nama grup, Jalur</b> (jalur: {SALURAN.slice(0, 4).join(', ')}, …, UPA, …). Bisa ditempel langsung dari Excel. Kode yang dihapus dari kotak dipindah ke Sampah saat disimpan ({nIn} kode).</p>
         <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={'KODE, Nama grup, Jalur'} style={{ width: '100%', fontFamily: 'ui-monospace, monospace' }} />
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <button className="btn sm" disabled={busy || text.trim() === savedText.trim()} onClick={() => onSaveList(text, removing)}>
             Simpan daftar
           </button>
-          {removing > 0 && <small style={{ alignSelf: 'center', color: '#b42318' }}>{removing} kode akan dihapus</small>}
+          {removing > 0 && <small style={{ alignSelf: 'center', color: '#b42318' }}>{removing} kode akan dipindah ke Sampah</small>}
         </div>
       </div>
 
@@ -792,7 +825,7 @@ function GrupTab({
                   </td>
                   <td className="act">
                     <button className="btn ghost sm" onClick={() => onDelete(g.kode)}>
-                      Hapus
+                      Buang
                     </button>
                   </td>
                 </tr>
@@ -901,5 +934,187 @@ function EksporTab({ data, busy, onDownload, onSaveBaj }: { data: AppData; busy:
         </div>
       </div>
     </>
+  );
+}
+
+
+// ───────────────────────── Sampah (soft delete) ─────────────────────────
+
+const fmtWaktu = (iso?: string) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(+d)) return iso;
+  return d.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB';
+};
+
+function SampahTab({ subs, groups, busy, onRestoreSubs, onRestoreGroup }: { subs: Submission[]; groups: Group[]; busy: boolean; onRestoreSubs: (ids: string[]) => Promise<void>; onRestoreGroup: (kode: string) => Promise<void> }) {
+  const sorted = [...subs].sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || ''));
+  return (
+    <>
+      <div className="card">
+        <h2>Usulan di Sampah ({subs.length})</h2>
+        <p className="sub">Usulan yang dibuang tidak ikut Rekap, FJ-1, BAJ-1, dan tidak tampil bagi pengusul. Pulihkan bila perlu.</p>
+        {!subs.length ? (
+          <div className="empty">Sampah usulan kosong.</div>
+        ) : (
+          <>
+            <button className="btn ghost sm" disabled={busy} onClick={() => onRestoreSubs(sorted.map((s) => s.id))} style={{ marginBottom: 10 }}>
+              Pulihkan semua ({subs.length})
+            </button>
+            <div className="tablewrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Kandidat</th>
+                    <th>Tingkat</th>
+                    <th>Grup</th>
+                    <th>Dibuang</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        <b>{s.namaKandidat || '(tanpa nama)'}</b>
+                        {s.dapil ? <small> · {s.dapil}</small> : null}
+                      </td>
+                      <td>{levelShort(s.level)}</td>
+                      <td>{s.kodeGrup}</td>
+                      <td>{fmtWaktu(s.deletedAt)}</td>
+                      <td>
+                        <button className="btn ghost sm" disabled={busy} onClick={() => onRestoreSubs([s.id])}>
+                          Pulihkan
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="card">
+        <h2>Kode grup di Sampah ({groups.length})</h2>
+        <p className="sub">Grup yang dibuang tidak bisa masuk. Setelah dipulihkan, grup aktif lagi dan bisa masuk dengan sandi yang sama.</p>
+        {!groups.length ? (
+          <div className="empty">Sampah kode grup kosong.</div>
+        ) : (
+          <div className="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kode</th>
+                  <th>Nama</th>
+                  <th>Dibuang</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((g) => (
+                  <tr key={g.kode}>
+                    <td>
+                      <b>{g.kode}</b>
+                    </td>
+                    <td>{g.nama}</td>
+                    <td>{fmtWaktu(g.deletedAt)}</td>
+                    <td>
+                      <button className="btn ghost sm" disabled={busy} onClick={() => onRestoreGroup(g.kode)}>
+                        Pulihkan
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+// ───────────────────────── Riwayat aktivitas ─────────────────────────
+
+const AKSI: Record<string, string> = {
+  'usulan.tambah': 'Usulan baru',
+  'usulan.ubah': 'Usulan diubah',
+  'usulan.hapus': 'Usulan dibuang',
+  'usulan.pulih': 'Usulan dipulihkan',
+  'usulan.dapil': 'Dapil diatur',
+  'grup.unggah': 'Unggah kode grup',
+  'grup.daftar': 'Simpan daftar grup',
+  'grup.hapus': 'Grup dibuang',
+  'grup.pulih': 'Grup dipulihkan',
+  'grup.jalur': 'Jalur grup diubah',
+  'grup.aktif': 'Grup diaktifkan',
+  'grup.nonaktif': 'Grup dinonaktifkan',
+  'pengaturan.level': 'Buka/tutup tingkat',
+  'pengaturan.dapil': 'Daftar dapil diubah',
+  'pengaturan.kolom': 'Kolom wajib diubah',
+  'pengaturan.baj': 'Isian BAJ-1 diubah',
+  'pengaturan.pesan': 'Pesan ditutup diubah',
+  'admin.masuk': 'Admin masuk',
+};
+
+function RiwayatTab({ log }: { log: LogEntry[] }) {
+  const [q, setQ] = useState('');
+  const [aktor, setAktor] = useState('');
+  const [limit, setLimit] = useState(100);
+  const rows = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return [...log]
+      .reverse()
+      .filter((e) => (!aktor || (aktor === 'admin' ? e.aktor === 'admin' : e.aktor.startsWith('grup:'))) && (!t || `${AKSI[e.aksi] || e.aksi} ${e.objek} ${e.rincian || ''} ${e.aktor}`.toLowerCase().includes(t)));
+  }, [log, q, aktor]);
+  return (
+    <div className="card">
+      <h2>Riwayat aktivitas</h2>
+      <p className="sub">Perubahan data oleh admin dan pengusul, terbaru di atas. Menyimpan {log.length} catatan terakhir (maks 1500). Unduhan dokumen dan masuknya pengusul tidak dicatat.</p>
+      <div className="toolbar">
+        <input type="search" placeholder="Cari nama, grup, aksi…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari riwayat" />
+        <select value={aktor} onChange={(e) => setAktor(e.target.value)} aria-label="Pelaku">
+          <option value="">Semua pelaku</option>
+          <option value="admin">Admin</option>
+          <option value="grup">Pengusul (grup)</option>
+        </select>
+      </div>
+      {!rows.length ? (
+        <div className="empty">Belum ada catatan.</div>
+      ) : (
+        <div className="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu</th>
+                <th>Pelaku</th>
+                <th>Aktivitas</th>
+                <th>Objek</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, limit).map((e, i) => (
+                <tr key={`${e.at}-${i}`}>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fmtWaktu(e.at)}</td>
+                  <td>{e.aktor === 'admin' ? 'Admin' : e.aktor.replace('grup:', 'Grup ')}</td>
+                  <td>{AKSI[e.aksi] || e.aksi}</td>
+                  <td>
+                    <b>{e.objek}</b>
+                    {e.rincian ? <small> · {e.rincian}</small> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {rows.length > limit && (
+        <button className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => setLimit(limit + 100)}>
+          Tampilkan lagi ({rows.length - limit})
+        </button>
+      )}
+    </div>
   );
 }

@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { checkPassword, makeToken, COOKIE, cookieOptions } from '@/lib/auth';
 import { fail, rateLimit, ipOf } from '@/lib/util';
+import { mutateData } from '@/lib/store';
+import { catat } from '@/lib/log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,6 +16,9 @@ export async function POST(req: NextRequest) {
     b = await req.json();
   } catch {}
   if (!checkPassword(String(b?.password ?? ''))) return fail('Kata sandi salah.', 401);
+  try {
+    await mutateData('admin masuk', (d) => catat(d, 'admin', 'admin.masuk', 'Admin', ipOf(req)));
+  } catch {}
   const res = NextResponse.json({ ok: true });
   res.cookies.set(COOKIE, makeToken(), cookieOptions());
   return res;
