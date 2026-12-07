@@ -125,7 +125,7 @@ export async function buildFJ1(s: Submission, g?: Group): Promise<Buffer> {
   checkOption(doc, 'Tingkat pencalonan *', fjLevel(s.level));
   setValueAfter(doc, 'Daerah pemilihan (dapil) *', s.dapil);
   setValueAfter(doc, 'Provinsi', g?.provinsi || 'Jawa Timur');
-  const kabForm = s.level === 'dprd_kab' ? g?.kabkota || s.kabKotaAsal : '';
+  const kabForm = (s.level === 'dprd_kab' ? g?.kabkota : '') || s.kabKotaAsal || '';
   setValueAfter(doc, 'Kabupaten/kota (bila ada)', kabForm);
   const sal = s.saluran || g?.saluran;
   if (sal) checkOption(doc, 'Saluran pengusul *', sal);

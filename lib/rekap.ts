@@ -102,7 +102,7 @@ export async function buildRekap(subs: Submission[], groups: Group[]): Promise<B
     v[1] = levelLabel(s.level);
     v[2] = s.dapil;
     v[3] = g?.provinsi || 'Jawa Timur';
-    v[4] = s.level === 'dprd_kab' ? g?.kabkota || s.kabKotaAsal : '';
+    v[4] = (s.level === 'dprd_kab' ? g?.kabkota : '') || s.kabKotaAsal || '';
     v[5] = s.saluran || g?.saluran || '';
     v[6] = s.namaPengusul;
     v[7] = s.hpPengusul;
