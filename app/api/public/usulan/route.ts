@@ -35,10 +35,10 @@ export async function PATCH(req: NextRequest) {
   }
   const id = String(b?.id || '');
   if (!id) return fail('Usulan tidak dikenal.');
-  const parsed = parseSubmission(b);
-  if ('error' in parsed) return fail(parsed.error);
   try {
     const saved = await mutateData(`ubah usulan ${kode}`, (d) => {
+      const parsed = parseSubmission(b, d.settings.required);
+      if ('error' in parsed) throw new Error('__INVALID__' + parsed.error);
       const g = d.groups.find((x) => x.kode === kode);
       if (!g || !g.aktif) throw new Error('__NOGROUP__');
       const s = d.submissions.find((x) => x.id === id && x.kodeGrup === kode);
@@ -53,6 +53,7 @@ export async function PATCH(req: NextRequest) {
     return json({ ok: true, item: saved });
   } catch (e: any) {
     const m = e?.message;
+    if (String(m).startsWith('__INVALID__')) return fail(String(m).slice(11), 400);
     if (m === '__NOTFOUND__') return fail('Usulan tidak ditemukan.', 404);
     if (m === '__CLOSED__') return fail('Pengisian untuk tingkat ini sudah ditutup, usulan tidak bisa diubah.', 403);
     if (m === '__NOGROUP__') return fail('Kode grup tidak aktif.', 403);

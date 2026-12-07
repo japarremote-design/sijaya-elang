@@ -1,4 +1,5 @@
 import { DAPIL_SUGGEST, type LevelKey } from './constants';
+import { defaultRequiredMap } from './fields';
 
 export interface Group {
   kode: string; // selalu huruf besar, tanpa spasi di pinggir
@@ -30,6 +31,7 @@ export interface Submission {
   alasan?: string; // alasan diusulkan
   kabKotaAsal: string;
   kecamatanAsal: string;
+  extra?: Record<string, string>; // kolom tambahan (lihat lib/fields.ts)
 }
 
 export interface AppData {
@@ -38,6 +40,8 @@ export interface AppData {
     levels: Record<LevelKey, { open: boolean }>;
     closedMessage: string;
     dapil: Record<LevelKey, string[]>; // daftar pilihan dapil per level, diatur admin
+    jalurUsers?: boolean; // user per jalur sudah dibuat (sekali saja)
+    required: Record<string, boolean>; // aturan wajib diisi per kolom, diatur admin
   };
   groups: Group[];
   submissions: Submission[];
@@ -57,6 +61,7 @@ export const emptyData = (): AppData => ({
       dprd_prov: [...DAPIL_SUGGEST.dprd_prov],
       dprd_kab: [...DAPIL_SUGGEST.dprd_kab],
     },
+    required: defaultRequiredMap(),
   },
   groups: [],
   submissions: [],

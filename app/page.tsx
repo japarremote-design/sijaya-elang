@@ -14,6 +14,8 @@ import {
   type LevelKey,
 } from '@/lib/constants';
 import { KECAMATAN_JATIM } from '@/lib/kecamatan';
+import { usePopup } from '@/components/Popup';
+import { FIELDS, SECTIONS, RIWAYAT_MAX, defaultRequiredMap, type FieldDef } from '@/lib/fields';
 import type { Submission } from '@/lib/types';
 
 interface LevelState {
@@ -48,9 +50,13 @@ export default function Page() {
   const [me, setMe] = useState<{ kode: string; nama: string; saluran: string } | null | undefined>(undefined); // undefined = memeriksa sesi
   const [lg, setLg] = useState({ kode: '', sandi: '' });
   const [showPw, setShowPw] = useState(false);
+  const { notify } = usePopup();
   const [lgErr, setLgErr] = useState('');
   const [lgBusy, setLgBusy] = useState(false);
   const [kand, setKand] = useState({ ...blankKandidat });
+  const [extra, setExtra] = useState<Record<string, string>>({});
+  const [required, setRequired] = useState<Record<string, boolean>>(defaultRequiredMap());
+  const [openSec, setOpenSec] = useState<Record<string, boolean>>({});
   const [website, setWebsite] = useState(''); // honeypot
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -62,6 +68,22 @@ export default function Page() {
   const [view, setView] = useState<'form' | 'list'>('form');
   const [mine, setMine] = useState<Submission[] | null>(null);
   const [mineErr, setMineErr] = useState('');
+
+  // Semua pemberitahuan tampil sebagai pop-up
+  useEffect(() => {
+    if (lgErr) notify(lgErr, 'err', 'Gagal masuk');
+  }, [lgErr, notify]);
+  useEffect(() => {
+    if (error) notify(error, 'err');
+  }, [error, notify]);
+  useEffect(() => {
+    if (mineErr) notify(mineErr, 'err');
+  }, [mineErr, notify]);
+  useEffect(() => {
+    if (!done) return;
+    if (done.count === -1) notify(`Usulan ${done.nama} berhasil diperbarui.`, 'ok');
+    else if (done.count > 0) notify(`Usulan ${done.nama} berhasil dikirim${done.count > 1 ? ` (${done.count} usulan pada sesi ini)` : ''}. Silakan isi usulan lain bila ada; data pengusul tetap terisi.`, 'ok');
+  }, [done, notify]);
   const [editing, setEditing] = useState<string | null>(null);
 
   useEffect(() => {
@@ -71,6 +93,7 @@ export default function Page() {
         if (!j.ok) throw new Error(j.error || 'Gagal memuat.');
         setLevels(j.levels);
         setClosedMsg(j.closedMessage || '');
+        if (j.required) setRequired({ ...defaultRequiredMap(), ...j.required });
         const firstOpen = (j.levels as LevelState[]).find((l) => l.open);
         if (firstOpen) setLevel(firstOpen.key);
       })
@@ -114,7 +137,7 @@ export default function Page() {
   async function doLogin(e: React.FormEvent) {
     e.preventDefault();
     setLgErr('');
-    if (!lg.kode.trim() || !lg.sandi.trim()) return setLgErr('Isi kode grup dan kata sandi.');
+    if (!lg.kode.trim() || !lg.sandi.trim()) return setLgErr('Isi user dan kata sandi.');
     setLgBusy(true);
     try {
       const r = await fetch('/api/public/login', {
@@ -180,6 +203,7 @@ export default function Page() {
       kabKotaAsal: s.kabKotaAsal,
       kecamatanAsal: s.kecamatanAsal,
     });
+    setExtra({ ...(s.extra || {}) });
     setRound((n) => n + 1);
     setError('');
     setDone(null);
@@ -190,6 +214,7 @@ export default function Page() {
   function cancelEdit() {
     setEditing(null);
     setKand({ ...blankKandidat });
+    setExtra({});
     setRound((n) => n + 1);
     setError('');
     setView('list');
@@ -199,14 +224,20 @@ export default function Page() {
     e.preventDefault();
     setError('');
     if (!level) return setError('Pilih tingkat pemilihan dulu.');
-    if (!pengusul.namaPengusul.trim()) return setError('Nama pengusul wajib diisi.');
-    if (!pengusul.hpPengusul.trim()) return setError('HP pengusul wajib diisi.');
+    for (const f of FIELDS) {
+      if (!required[f.key]) continue;
+      if (f.key === 'alamatDomisili' && extra.domisili !== 'Berbeda (isi alamat)') continue;
+      if (!valueOf(f.key).trim()) {
+        setOpenSec((o) => ({ ...o, [f.section]: true }));
+        return setError(`${f.label} wajib diisi.`);
+      }
+    }
     setSending(true);
     try {
       const r = await fetch('/api/public/' + (editing ? 'usulan' : 'submit'), {
         method: editing ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editing ? { ...pengusul, ...kand, level, id: editing } : { ...pengusul, ...kand, level, website }),
+        body: JSON.stringify(editing ? { ...pengusul, ...kand, level, extra, id: editing } : { ...pengusul, ...kand, level, extra, website }),
       });
       const j = await r.json();
       if (!j.ok) {
@@ -221,6 +252,7 @@ export default function Page() {
       if (editing) {
         setEditing(null);
         setKand({ ...blankKandidat });
+        setExtra({});
         setRound((n) => n + 1);
         setDone({ nama: kand.namaKandidat || '(tanpa nama)', count: -1 });
         await loadMine();
@@ -232,6 +264,7 @@ export default function Page() {
       setMine(null);
       setDone({ nama: kand.namaKandidat || '(tanpa nama)', count: count.current });
       setKand({ ...blankKandidat });
+      setExtra({});
       setRound((n) => n + 1);
       top.current?.scrollIntoView({ behavior: 'smooth' });
       setTimeout(() => namaRef.current?.focus({ preventScroll: true }), 600);
@@ -240,6 +273,195 @@ export default function Page() {
     } finally {
       setSending(false);
     }
+  }
+
+  function valueOf(key: string): string {
+    if (key in pengusul) return (pengusul as any)[key] || '';
+    if (key === 'tanggalLahir') return kand.tanggalLahir || kand.usia || '';
+    if (key in kand) return (kand as any)[key] || '';
+    return extra[key] || '';
+  }
+  const setX = (key: string, v: string) => setExtra((x) => ({ ...x, [key]: v }));
+  const lab = (f: FieldDef) => (
+    <>
+      {f.label} {required[f.key] && <span className="req">*</span>}
+    </>
+  );
+
+  /** Satu kolom isian, sesuai jenisnya. */
+  function renderField(f: FieldDef) {
+    const id = `f-${f.key}`;
+    const L = (children: React.ReactNode) => (
+      <div className="field" key={f.key}>
+        {children}
+      </div>
+    );
+    const k = f.key;
+    // ── kolom inti (tersimpan di properti usulan) ──
+    if (k === 'juruInput' || k === 'namaPengusul' || k === 'hpPengusul')
+      return L(
+        <>
+          <label htmlFor={id}>{lab(f)}</label>
+          <input id={id} type={k === 'hpPengusul' ? 'tel' : 'text'} inputMode={k === 'hpPengusul' ? 'tel' : undefined} autoComplete={k === 'hpPengusul' ? 'tel' : 'name'} value={(pengusul as any)[k]} onChange={(e) => setPengusul((s) => ({ ...s, [k]: e.target.value }))} placeholder={f.placeholder} />
+        </>,
+      );
+    if (k === 'saluran')
+      return L(
+        <>
+          <label htmlFor={id}>{lab(f)}</label>
+          <select id={id} value={pengusul.saluran} onChange={(e) => setPengusul((s) => ({ ...s, saluran: e.target.value }))}>
+            <option value="">— pilih jalur —</option>
+            {SALURAN.map((x) => (
+              <option key={x} value={x}>
+                {x}
+              </option>
+            ))}
+          </select>
+        </>,
+      );
+    if (k === 'namaKandidat')
+      return L(
+        <>
+          <label htmlFor={id}>{lab(f)}</label>
+          <input id={id} ref={namaRef} type="text" value={kand.namaKandidat} onChange={set('namaKandidat')} />
+        </>,
+      );
+    if (k === 'jenisKelamin')
+      return L(
+        <>
+          <span className="lab">{lab(f)}</span>
+          <div className="radios">
+            {JENIS_KELAMIN.map((j) => (
+              <label key={j} className={`radio ${kand.jenisKelamin === j ? 'on' : ''}`}>
+                <input type="radio" name="jk" checked={kand.jenisKelamin === j} onChange={() => setKand((s) => ({ ...s, jenisKelamin: j }))} />
+                {j}
+              </label>
+            ))}
+          </div>
+        </>,
+      );
+    if (k === 'tanggalLahir')
+      return (
+        <div className="grid2" key={k}>
+          <div className="field">
+            <label htmlFor="tl">{lab(f)}</label>
+            <DateField key={`tl-${round}`} id="tl" value={kand.tanggalLahir} onChange={(v) => setKand((s) => ({ ...s, tanggalLahir: v }))} />
+          </div>
+          <div className="field">
+            <label htmlFor="us">atau Usia (tahun)</label>
+            <input id="us" type="number" inputMode="numeric" min={15} max={110} value={kand.tanggalLahir ? '' : kand.usia} disabled={!!kand.tanggalLahir} onChange={set('usia')} placeholder={kand.tanggalLahir ? 'dihitung dari tanggal lahir' : 'Bila tanggal lahir tidak diketahui'} />
+          </div>
+        </div>
+      );
+    if (k === 'dapil')
+      return L(
+        <>
+          <label htmlFor="dp">{lab(f)}</label>
+          <Pick key={`dp-${level}-${round}`} id="dp" options={dapilList} allowOther={false} value={kand.dapil} onChange={(v) => setKand((s) => ({ ...s, dapil: v }))} placeholder={levelMeta?.dapilHint} />
+        </>,
+      );
+    if (k === 'kabKotaAsal')
+      return L(
+        <>
+          <label htmlFor="kk">{lab(f)}</label>
+          <Pick key={`kk-${round}`} id="kk" options={KABKOTA_JATIM} value={kand.kabKotaAsal} onChange={(v) => setKand((s) => ({ ...s, kabKotaAsal: v, kecamatanAsal: v === s.kabKotaAsal ? s.kecamatanAsal : '' }))} otherLabel="Lainnya (luar Jawa Timur)" placeholder="Ketik nama kabupaten/kota" />
+        </>,
+      );
+    if (k === 'kecamatanAsal')
+      return L(
+        <>
+          <label htmlFor="kc">{lab(f)}</label>
+          <Pick key={`kc-${kand.kabKotaAsal}-${round}`} id="kc" options={KECAMATAN_JATIM[kand.kabKotaAsal] || []} value={kand.kecamatanAsal} onChange={(v) => setKand((s) => ({ ...s, kecamatanAsal: v }))} placeholder={kand.kabKotaAsal ? 'Ketik nama kecamatan' : 'Pilih kabupaten/kota dulu'} />
+        </>,
+      );
+    if (k === 'alasan')
+      return L(
+        <>
+          <label htmlFor={id}>{lab(f)}</label>
+          <textarea id={id} rows={3} maxLength={600} value={kand.alasan} onChange={(e) => setKand((s) => ({ ...s, alasan: e.target.value }))} placeholder="Jelaskan singkat mengapa kandidat ini diusulkan" style={{ width: '100%' }} />
+        </>,
+      );
+    if (k === 'hpKandidat')
+      return L(
+        <>
+          <label htmlFor={id}>{lab(f)}</label>
+          <input id={id} type="tel" inputMode="tel" value={kand.hpKandidat} onChange={set('hpKandidat')} placeholder={f.placeholder} />
+        </>,
+      );
+    if (k === 'pendidikan')
+      return L(
+        <>
+          <label htmlFor={id}>{lab(f)}</label>
+          <select id={id} value={kand.pendidikan} onChange={set('pendidikan')}>
+            <option value="">— pilih —</option>
+            {PENDIDIKAN.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </>,
+      );
+    // ── kolom tambahan (tersimpan di extra) ──
+    if (k === 'alamatDomisili' && extra.domisili !== 'Berbeda (isi alamat)') return null;
+    const v = extra[k] || '';
+    if (f.type === 'riwayat') return L(<><span className="lab">{lab(f)}</span><RiwayatField key={`rw-${round}`} value={v} onChange={(x) => setX(k, x)} /></>);
+    if (f.type === 'check')
+      return L(
+        <label className={`radio ${v === 'Ya' ? 'on' : ''}`} style={{ alignSelf: 'flex-start' }}>
+          <input type="checkbox" checked={v === 'Ya'} onChange={(e) => setX(k, e.target.checked ? 'Ya' : '')} />
+          {lab(f)}
+        </label>,
+      );
+    if (f.type === 'radio')
+      return L(
+        <>
+          <span className="lab">{lab(f)}</span>
+          <div className="radios">
+            {f.options!.map((o) => (
+              <label key={o} className={`radio ${v === o ? 'on' : ''}`}>
+                <input type="radio" name={id} checked={v === o} onChange={() => setX(k, o)} />
+                {o}
+              </label>
+            ))}
+          </div>
+        </>,
+      );
+    if (f.type === 'select')
+      return L(
+        <>
+          <label htmlFor={id}>{lab(f)}</label>
+          <select id={id} value={v} onChange={(e) => setX(k, e.target.value)}>
+            <option value="">— pilih —</option>
+            {f.options!.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+        </>,
+      );
+    if (f.type === 'textarea')
+      return L(
+        <>
+          <label htmlFor={id}>{lab(f)}</label>
+          <textarea id={id} rows={2} maxLength={f.max} value={v} onChange={(e) => setX(k, e.target.value)} placeholder={f.placeholder} style={{ width: '100%' }} />
+        </>,
+      );
+    return L(
+      <>
+        <label htmlFor={id}>{lab(f)}</label>
+        <input
+          id={id}
+          type={f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : 'text'}
+          inputMode={f.type === 'tel' ? 'tel' : f.type === 'digits' || f.type === 'year' ? 'numeric' : f.type === 'email' ? 'email' : undefined}
+          maxLength={f.type === 'year' ? 4 : f.max}
+          value={v}
+          onChange={(e) => setX(k, f.type === 'digits' || f.type === 'year' ? e.target.value.replace(/\D/g, '') : e.target.value)}
+          placeholder={f.placeholder}
+        />
+      </>,
+    );
   }
 
   const set = (k: keyof typeof blankKandidat) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -263,15 +485,10 @@ export default function Page() {
       {me === null && (
         <form className="card" onSubmit={doLogin} noValidate>
           <h2>Masuk</h2>
-          <p className="sub">Gunakan kode grup dan kata sandi yang diberikan koordinator.</p>
-          {lgErr && (
-            <div className="alert err" role="alert">
-              {lgErr}
-            </div>
-          )}
+          <p className="sub">Gunakan user dan kata sandi yang diberikan koordinator.</p>
           <div className="field">
-            <label htmlFor="lkode">Kode grup</label>
-            <input id="lkode" type="text" autoCapitalize="characters" autoComplete="username" autoCorrect="off" spellCheck={false} value={lg.kode} onChange={(e) => setLg((x) => ({ ...x, kode: e.target.value }))} placeholder="Kode grup" />
+            <label htmlFor="lkode">User</label>
+            <input id="lkode" type="text" autoCapitalize="characters" autoComplete="username" autoCorrect="off" spellCheck={false} value={lg.kode} onChange={(e) => setLg((x) => ({ ...x, kode: e.target.value }))} placeholder="User" />
           </div>
           <div className="field">
             <label htmlFor="lpw">Kata sandi</label>
@@ -321,13 +538,8 @@ export default function Page() {
         <div className="card">
           <h2>Usulan saya</h2>
           <p className="sub">Usulan yang sudah dikirim oleh grup ini. Tekan <b>Ubah</b> untuk memperbaiki data.</p>
-          {done && done.count === -1 && (
-            <div className="alert ok" role="status">
-              Usulan <b>{done.nama}</b> berhasil diperbarui.
-            </div>
-          )}
-          {mineErr && <div className="alert err">{mineErr}</div>}
           {!mine && !mineErr && <p className="hint">Memuat…</p>}
+          {mineErr && <p className="hint">Daftar usulan belum bisa dimuat.</p>}
           {mine && !mine.length && <p className="hint">Belum ada usulan dari grup ini.</p>}
           {mine?.map((s) => {
             const lv = levels?.find((l) => l.key === s.level);
@@ -387,126 +599,26 @@ export default function Page() {
 
       {me && view === 'form' && levels && cur?.open && (
         <form className="card" onSubmit={submit} noValidate>
-          {done && done.count > 0 && (
-            <div className="alert ok" role="status">
-              Usulan <b>{done.nama}</b> berhasil dikirim{done.count > 1 ? ` (${done.count} usulan pada sesi ini)` : ''}. Silakan isi usulan lain bila ada;
-              data pengusul tetap terisi.
-            </div>
-          )}
-          {error && (
-            <div className="alert err" role="alert">
-              {error}
-            </div>
-          )}
 
-          <div className="sect">Juru input</div>
-          <div className="field">
-            <label htmlFor="ji">Nama juru input (yang mengetik data ini)</label>
-            <input id="ji" type="text" autoComplete="name" value={pengusul.juruInput} onChange={(e) => setPengusul((s) => ({ ...s, juruInput: e.target.value }))} />
-          </div>
-
-          <div className="sect">Pengusul</div>
-          <div className="field">
-            <label htmlFor="jl">Jalur pengusul</label>
-            <select id="jl" value={pengusul.saluran} onChange={(e) => setPengusul((s) => ({ ...s, saluran: e.target.value }))}>
-              <option value="">— pilih jalur —</option>
-              {SALURAN.map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid2">
-            <div className="field">
-              <label htmlFor="np">
-                Nama pengusul <span className="req">*</span>
-              </label>
-              <input id="np" type="text" autoComplete="name" value={pengusul.namaPengusul} onChange={(e) => setPengusul((s) => ({ ...s, namaPengusul: e.target.value }))} />
-            </div>
-            <div className="field">
-              <label htmlFor="hpp">
-                HP pengusul <span className="req">*</span>
-              </label>
-              <input id="hpp" type="tel" inputMode="tel" autoComplete="tel" value={pengusul.hpPengusul} onChange={(e) => setPengusul((s) => ({ ...s, hpPengusul: e.target.value }))} placeholder="08xxxxxxxxxx" />
-            </div>
-          </div>
-
-          <div className="sect">Kandidat · {cur.label}</div>
-          <div className="field">
-            <label htmlFor="nk">Nama kandidat</label>
-            <input id="nk" ref={namaRef} type="text" value={kand.namaKandidat} onChange={set('namaKandidat')} />
-          </div>
-
-          <div className="field">
-            <span className="lab">Jenis kelamin</span>
-            <div className="radios">
-              {JENIS_KELAMIN.map((j) => (
-                <label key={j} className={`radio ${kand.jenisKelamin === j ? 'on' : ''}`}>
-                  <input type="radio" name="jk" checked={kand.jenisKelamin === j} onChange={() => setKand((s) => ({ ...s, jenisKelamin: j }))} />
-                  {j}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid2">
-            <div className="field">
-              <label htmlFor="tl">Tanggal lahir</label>
-              <DateField key={`tl-${round}`} id="tl" value={kand.tanggalLahir} onChange={(v) => setKand((s) => ({ ...s, tanggalLahir: v }))} />
-            </div>
-            <div className="field">
-              <label htmlFor="us">atau Usia (tahun)</label>
-              <input id="us" type="number" inputMode="numeric" min={15} max={110} value={kand.tanggalLahir ? '' : kand.usia} disabled={!!kand.tanggalLahir} onChange={set('usia')} placeholder={kand.tanggalLahir ? 'dihitung dari tanggal lahir' : 'Bila tanggal lahir tidak diketahui'} />
-            </div>
-          </div>
-
-          <div className="grid2">
-            <div className="field">
-              <label htmlFor="pd">Pendidikan terakhir</label>
-              <select id="pd" value={kand.pendidikan} onChange={set('pendidikan')}>
-                <option value="">— pilih —</option>
-                {PENDIDIKAN.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="hpk">HP kandidat</label>
-              <input id="hpk" type="tel" inputMode="tel" value={kand.hpKandidat} onChange={set('hpKandidat')} placeholder="08xxxxxxxxxx" />
-            </div>
-          </div>
-
-          <div className="field">
-            <label>Level pemilihan</label>
-            <input type="text" readOnly value={cur.label} />
-          </div>
-          <div className="field">
-            <label htmlFor="dp">Dapil</label>
-            <Pick key={`dp-${level}-${round}`} id="dp" options={dapilList} allowOther={false} value={kand.dapil} onChange={(v) => setKand((s) => ({ ...s, dapil: v }))} placeholder={levelMeta?.dapilHint} />
-          </div>
-          <div className="grid2">
-            <div className="field">
-              <label htmlFor="kk">Kabupaten/kota asal kandidat</label>
-              <Pick key={`kk-${round}`} id="kk" options={KABKOTA_JATIM} value={kand.kabKotaAsal} onChange={(v) => setKand((s) => ({ ...s, kabKotaAsal: v, kecamatanAsal: v === s.kabKotaAsal ? s.kecamatanAsal : '' }))} otherLabel="Lainnya (luar Jawa Timur)" placeholder="Ketik nama kabupaten/kota" />
-            </div>
-            <div className="field">
-              <label htmlFor="kc">Kecamatan asal kandidat</label>
-              <Pick key={`kc-${kand.kabKotaAsal}-${round}`} id="kc" options={KECAMATAN_JATIM[kand.kabKotaAsal] || []} value={kand.kecamatanAsal} onChange={(v) => setKand((s) => ({ ...s, kecamatanAsal: v }))} placeholder={kand.kabKotaAsal ? 'Ketik nama kecamatan' : 'Pilih kabupaten/kota dulu'} />
-            </div>
-          </div>
-
-          <div className="field">
-            <label htmlFor="al">Alasan diusulkan</label>
-            <textarea id="al" rows={3} maxLength={600} value={kand.alasan} onChange={(e) => setKand((s) => ({ ...s, alasan: e.target.value }))} placeholder="Jelaskan singkat mengapa kandidat ini diusulkan" style={{ width: '100%' }} />
-          </div>
+          {SECTIONS.map((sec, si) => {
+            const fs = FIELDS.filter((f) => f.section === sec);
+            const nReq = fs.filter((f) => required[f.key]).length;
+            const isOpen = openSec[sec] ?? (si < 3 || nReq > 0);
+            return (
+              <details key={sec} className="sec" open={isOpen} onToggle={(e) => setOpenSec((o) => ({ ...o, [sec]: (e.target as HTMLDetailsElement).open }))}>
+                <summary>
+                  {sec === 'Profil kandidat' ? `Kandidat · ${cur.label}` : sec}
+                  {nReq > 0 && <small> · {nReq} wajib</small>}
+                </summary>
+                {fs.map((f) => renderField(f))}
+              </details>
+            );
+          })}
 
           <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} />
 
           <p className="hint" style={{ marginBottom: 14 }}>
-            Wajib diisi: <b>Nama pengusul</b>, <b>Kode grup</b>, dan <b>HP pengusul</b>. Data lain boleh dilengkapi menyusul.
+            Kolom bertanda <span className="req">*</span> wajib diisi. Kolom lain boleh dilengkapi menyusul lewat tab <b>Usulan saya</b>.
           </p>
           <div className="stickybar">
             <button className="btn block" type="submit" disabled={sending}>
@@ -621,5 +733,31 @@ function DateField({ id, value, onChange }: { id: string; value: string; onChang
       <input id={id} type="text" inputMode="numeric" autoComplete="off" maxLength={10} value={text} onChange={(e) => handle(e.target.value)} placeholder="hh/bb/tttt, mis. 17/08/1980" />
       {bad && <div className="verify err">Tanggal tidak valid.</div>}
     </>
+  );
+}
+
+/** Riwayat organisasi/jabatan publik: sampai 5 baris. Disimpan sebagai teks "organisasi | jabatan | periode" per baris. */
+function RiwayatField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const parse = (v: string) => (v ? v.split('\n').map((l) => { const p = l.split('|').map((x) => x.trim()); return [p[0] || '', p[1] || '', p[2] || '']; }) : []);
+  const [rows, setRows] = useState<string[][]>(() => { const r = parse(value); return r.length ? r : [['', '', '']]; });
+  const push = (r: string[][]) => {
+    setRows(r);
+    onChange(r.filter((x) => x.some(Boolean)).map((x) => x.join(' | ')).join('\n'));
+  };
+  return (
+    <div className="riwayat">
+      {rows.map((r, i) => (
+        <div className="rw" key={i}>
+          <input type="text" aria-label={`Organisasi/lembaga ${i + 1}`} placeholder="Organisasi / lembaga" value={r[0]} onChange={(e) => push(rows.map((x, j) => (j === i ? [e.target.value.replace(/\|/g, ' '), x[1], x[2]] : x)))} />
+          <input type="text" aria-label={`Jabatan ${i + 1}`} placeholder="Jabatan" value={r[1]} onChange={(e) => push(rows.map((x, j) => (j === i ? [x[0], e.target.value.replace(/\|/g, ' '), x[2]] : x)))} />
+          <input type="text" aria-label={`Periode ${i + 1}`} placeholder="Periode (mis. 2019–2024)" value={r[2]} onChange={(e) => push(rows.map((x, j) => (j === i ? [x[0], x[1], e.target.value.replace(/\|/g, ' ')] : x)))} />
+        </div>
+      ))}
+      {rows.length < RIWAYAT_MAX && (
+        <button type="button" className="btn ghost sm" onClick={() => setRows([...rows, ['', '', '']])}>
+          + Tambah baris
+        </button>
+      )}
+    </div>
   );
 }

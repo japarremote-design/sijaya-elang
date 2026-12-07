@@ -21,19 +21,15 @@ export async function POST(req: NextRequest) {
 
   const kodeGrup = groupFromReq(req);
   if (!kodeGrup) return fail('Sesi habis. Silakan masuk lagi dengan kode grup.', 401);
-  const parsed = parseSubmission(b);
-  if ('error' in parsed) return fail(parsed.error);
-  const level = parsed.value.level;
-
-  const sub: Submission = {
-    id: crypto.randomUUID(),
-    createdAt: new Date().toISOString(),
-    kodeGrup,
-    ...parsed.value,
-  };
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
 
   try {
-    await mutateData(`usulan: ${level} ${kodeGrup}`, (d) => {
+    await mutateData(`usulan ${kodeGrup}`, (d) => {
+      const parsed = parseSubmission(b, d.settings.required);
+      if ('error' in parsed) throw new Error('__INVALID__' + parsed.error);
+      const level = parsed.value.level;
+      const sub: Submission = { id, createdAt, kodeGrup, ...parsed.value };
       if (!d.settings.levels[level].open) throw new Error('__CLOSED__');
       const g = d.groups.find((x) => x.kode === kodeGrup);
       if (!g || !g.aktif) throw new Error('__NOGROUP__');
@@ -42,10 +38,11 @@ export async function POST(req: NextRequest) {
       d.submissions.push(sub);
     });
   } catch (e: any) {
+    if (String(e?.message).startsWith('__INVALID__')) return fail(String(e.message).slice(11), 400);
     if (e?.message === '__CLOSED__') return fail('Pengisian untuk tingkat ini sedang ditutup.', 403);
     if (e?.message === '__DAPIL__') return fail('Dapil tidak ada di daftar. Pilih dapil dari pilihan yang tersedia.', 400);
     if (e?.message === '__NOGROUP__') return fail('Kode grup tidak ditemukan atau tidak aktif.', 404);
     return fail(e?.message || 'Gagal menyimpan.', 500);
   }
-  return json({ ok: true, id: sub.id });
+  return json({ ok: true, id });
 }

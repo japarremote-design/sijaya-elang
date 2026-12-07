@@ -64,3 +64,11 @@ Isi `GROUP_SECRET` (teks acak, mis. 32 karakter) di Environment Variables Vercel
 ## Usulan saya (ubah usulan)
 
 Setelah masuk, tab **Usulan saya** menampilkan semua usulan grup itu. Tombol **Ubah** membuka formulir terisi; tingkat dan kode grup tidak bisa diubah, dan usulan hanya bisa diubah selama tingkatnya masih dibuka. Grup hanya bisa melihat dan mengubah usulannya sendiri.
+
+## Kolom isian & aturan wajib
+
+Semua kolom Rekap tampil di formulir (lihat `lib/fields.ts`). Admin mengatur kolom mana yang wajib di tab **Atur Kolom** (bawaan: hanya Nama pengusul dan HP pengusul). Rekap Excel, FJ-1 dan BAJ-1 diisi dari kolom yang sama.
+
+## User per jalur
+
+Satu kali, sistem membuat satu user untuk tiap jalur (mis. `UPA`, `DPC`, `ORGANISASI-SAYAP`) di samping kode grup yang sudah ada. Sandi mengikuti aturan yang sama (lihat `GROUP_SECRET`). Admin bebas menghapus atau mengubahnya di tab Kode Grup.

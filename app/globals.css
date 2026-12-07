@@ -156,3 +156,30 @@ code { background: #f1efec; padding: 1px 6px; border-radius: 6px; font-size: 0.9
 
 .mine { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 .mine small { display: block; color: var(--muted); }
+
+details.sec { border-top: 1px solid var(--line); padding: 4px 0 2px; margin-top: 8px; }
+details.sec > summary { cursor: pointer; font-weight: 800; padding: 10px 0; list-style: none; color: var(--ink); }
+details.sec > summary::-webkit-details-marker { display: none; }
+details.sec > summary::before { content: '▸'; display: inline-block; width: 18px; color: var(--brand); }
+details.sec[open] > summary::before { content: '▾'; }
+details.sec > summary small { font-weight: 600; color: var(--muted); }
+.riwayat .rw { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+@media (max-width: 560px) { .riwayat .rw { grid-template-columns: 1fr; padding-bottom: 8px; border-bottom: 1px dashed var(--line); } }
+
+/* ───── Pop-up (pengganti alert/confirm/toast) ───── */
+.pop-back { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(20, 22, 28, .55); backdrop-filter: blur(3px); animation: popfade .18s ease-out; }
+.pop { width: min(92vw, 400px); background: #fff; border-radius: 20px; padding: 26px 22px 20px; text-align: center; box-shadow: 0 24px 60px rgba(0, 0, 0, .35); animation: popin .24s cubic-bezier(.2, 1.3, .4, 1); }
+.pop h3 { margin: 12px 0 6px; font-size: 19px; }
+.pop p { margin: 0 0 18px; color: #444; font-size: 15px; line-height: 1.5; white-space: pre-line; word-break: break-word; }
+.pop-ico { width: 62px; height: 62px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; color: #fff; background: #FE5000; }
+.pop-ok .pop-ico { background: #16a34a; animation: popbounce .5s ease-out; }
+.pop-err .pop-ico { background: #dc2626; animation: popshake .4s ease-out; }
+.pop-info .pop-ico { background: #2563eb; font-family: Georgia, serif; font-style: italic; }
+.pop.danger .pop-ico { background: #dc2626; }
+.pop-btns { display: flex; gap: 10px; }
+.pop-btns .btn { flex: 1; }
+@keyframes popfade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes popin { from { opacity: 0; transform: translateY(14px) scale(.9) } to { opacity: 1; transform: none } }
+@keyframes popbounce { 0% { transform: scale(.4) } 60% { transform: scale(1.15) } 100% { transform: scale(1) } }
+@keyframes popshake { 0%, 100% { transform: translateX(0) } 25% { transform: translateX(-6px) } 75% { transform: translateX(6px) } }
+@media (prefers-reduced-motion: reduce) { .pop, .pop-back, .pop-ico { animation: none !important; } }

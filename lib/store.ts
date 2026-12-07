@@ -1,6 +1,8 @@
 import { promises as fs } from 'fs';
 import path from 'path';
-import { AppData, emptyData } from './types';
+import { AppData, emptyData, Group } from './types';
+import { FIELD_KEYS } from './fields';
+import { SALURAN } from './constants';
 
 /**
  * Penyimpanan data.json.
@@ -31,6 +33,12 @@ function ghHeaders(extra: Record<string, string> = {}) {
 const GH_API = () => (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/, '');
 const ghUrl = () => `${GH_API()}/repos/${GH_REPO()}/contents/${GH_PATH().split('/').map(encodeURIComponent).join('/')}`;
 
+function cleanRequired(v: any): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  if (v && typeof v === 'object') for (const k of FIELD_KEYS) if (typeof v[k] === 'boolean') out[k] = v[k];
+  return out;
+}
+
 function dapilOf(raw: any, k: 'dpr_ri' | 'dprd_prov' | 'dprd_kab', base: AppData): string[] {
   const v = raw?.settings?.dapil?.[k];
   return Array.isArray(v) ? v.map((x: any) => String(x)) : base.settings.dapil[k];
@@ -38,23 +46,35 @@ function dapilOf(raw: any, k: 'dpr_ri' | 'dprd_prov' | 'dprd_kab', base: AppData
 
 function normalize(raw: any): AppData {
   const base = emptyData();
-  if (!raw || typeof raw !== 'object') return base;
+  if (!raw || typeof raw !== 'object') raw = {};
+  const groups: Group[] = Array.isArray(raw.groups) ? [...raw.groups] : [];
+  // Sekali saja: satu user untuk tiap jalur (grup yang sudah ada tidak diubah).
+  const seeded = raw?.settings?.jalurUsers === true;
+  if (!seeded) {
+    for (const j of SALURAN) {
+      const kode = j.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
+      if (groups.some((g: Group) => g.kode === kode)) continue;
+      groups.push({ kode, nama: `Jalur ${j}`, saluran: j, kabkota: '', provinsi: 'Jawa Timur', aktif: true });
+    }
+  }
   return {
     version: 1,
     settings: {
+      jalurUsers: true,
       levels: {
         dpr_ri: { open: raw?.settings?.levels?.dpr_ri?.open !== false },
         dprd_prov: { open: raw?.settings?.levels?.dprd_prov?.open !== false },
         dprd_kab: { open: raw?.settings?.levels?.dprd_kab?.open !== false },
       },
       closedMessage: typeof raw?.settings?.closedMessage === 'string' ? raw.settings.closedMessage : base.settings.closedMessage,
+      required: { ...base.settings.required, ...cleanRequired(raw?.settings?.required) },
       dapil: {
         dpr_ri: dapilOf(raw, 'dpr_ri', base),
         dprd_prov: dapilOf(raw, 'dprd_prov', base),
         dprd_kab: dapilOf(raw, 'dprd_kab', base),
       },
     },
-    groups: Array.isArray(raw.groups) ? raw.groups : [],
+    groups,
     submissions: Array.isArray(raw.submissions) ? raw.submissions : [],
   };
 }
@@ -69,7 +89,7 @@ async function readGithub(): Promise<Snapshot> {
     headers: ghHeaders({ Accept: 'application/vnd.github+json' }),
     cache: 'no-store',
   });
-  if (res.status === 404) return { data: emptyData(), sha: undefined };
+  if (res.status === 404) return { data: normalize({}), sha: undefined };
   if (!res.ok) throw new Error(`GitHub baca gagal (${res.status}): ${(await res.text()).slice(0, 200)}`);
   const j: any = await res.json();
   let text: string;
@@ -121,7 +141,7 @@ async function readLocal(): Promise<Snapshot> {
     const t = await fs.readFile(localFile(), 'utf8');
     return { data: normalize(JSON.parse(t)) };
   } catch (e: any) {
-    if (e?.code === 'ENOENT') return { data: emptyData() };
+    if (e?.code === 'ENOENT') return { data: normalize({}) };
     throw e;
   }
 }

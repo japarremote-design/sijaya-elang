@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Logo from '@/components/Logo';
+import { usePopup } from '@/components/Popup';
 import { APP_NAME, DAPIL_SUGGEST, LEVELS, SALURAN, levelLabel, levelShort, type LevelKey } from '@/lib/constants';
+import { FIELDS, SECTIONS, defaultRequiredMap } from '@/lib/fields';
 import type { AppData, Group, Submission } from '@/lib/types';
 
-type Tab = 'usulan' | 'grup' | 'dapil' | 'ekspor';
+type Tab = 'usulan' | 'grup' | 'dapil' | 'kolom' | 'ekspor';
 const PAGE = 50;
 
 const wib = (iso: string) => {
@@ -17,19 +19,15 @@ const wib = (iso: string) => {
 export default function AdminPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [pw, setPw] = useState('');
-  const [loginErr, setLoginErr] = useState('');
   const [data, setData] = useState<AppData | null>(null);
   const [backend, setBackend] = useState('');
   const [sandi, setSandi] = useState<Record<string, string>>({});
   const [sandiAman, setSandiAman] = useState(false);
   const [tab, setTab] = useState<Tab>('usulan');
-  const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
+  const { notify, ask } = usePopup();
   const [busy, setBusy] = useState(false);
 
-  const say = useCallback((text: string, err = false) => {
-    setToast({ text, err });
-    setTimeout(() => setToast(null), err ? 6000 : 3000);
-  }, []);
+  const say = useCallback((text: string, err = false) => notify(text, err ? 'err' : 'ok'), [notify]);
 
   const load = useCallback(async () => {
     const r = await fetch('/api/admin/data', { cache: 'no-store' });
@@ -52,14 +50,13 @@ export default function AdminPage() {
 
   async function login(e: React.FormEvent) {
     e.preventDefault();
-    setLoginErr('');
     const r = await fetch('/api/admin/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: pw }),
     });
     const j = await r.json();
-    if (!j.ok) return setLoginErr(j.error || 'Gagal masuk.');
+    if (!j.ok) return notify(j.error || 'Gagal masuk.', 'err', 'Gagal masuk');
     setPw('');
     await load();
   }
@@ -133,7 +130,6 @@ export default function AdminPage() {
             </div>
           </div>
           <form onSubmit={login}>
-            {loginErr && <div className="alert err">{loginErr}</div>}
             <div className="field">
               <label htmlFor="pw">Kata sandi admin</label>
               <input id="pw" type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} />
@@ -177,6 +173,7 @@ export default function AdminPage() {
                 ['usulan', `Usulan (${data.submissions.length})`],
                 ['grup', `Kode Grup (${data.groups.length})`],
                 ['dapil', 'Atur Dapil'],
+                ['kolom', 'Atur Kolom'],
                 ['ekspor', 'Ekspor Dokumen'],
               ] as [Tab, string][]
             ).map(([k, t]) => (
@@ -236,7 +233,7 @@ export default function AdminPage() {
                 }
               }}
               onSaveList={async (text, removing) => {
-                if (removing > 0 && !confirm(`${removing} kode grup akan dihapus (usulan yang sudah masuk tidak ikut terhapus). Lanjutkan?`)) return;
+                if (removing > 0 && !(await ask(`${removing} kode grup akan dihapus (usulan yang sudah masuk tidak ikut terhapus).`, { title: 'Hapus kode grup?', okLabel: 'Ya, hapus', danger: true }))) return;
                 try {
                   const j = await api('/api/admin/groups', 'PUT', { text });
                   say(`Daftar kode grup disimpan: ${j.added} baru, ${j.removed} dihapus, total ${j.total}.`);
@@ -262,7 +259,7 @@ export default function AdminPage() {
                 }
               }}
               onDelete={async (kode) => {
-                if (!confirm(`Hapus kode grup ${kode}? Usulan yang sudah masuk tidak ikut terhapus.`)) return;
+                if (!(await ask(`Hapus kode grup ${kode}? Usulan yang sudah masuk tidak ikut terhapus.`, { title: 'Hapus kode grup?', okLabel: 'Ya, hapus', danger: true }))) return;
                 try {
                   await api('/api/admin/groups', 'DELETE', { kode });
                   await load();
@@ -287,11 +284,25 @@ export default function AdminPage() {
               }}
             />
           )}
+          {tab === 'kolom' && (
+            <KolomTab
+              data={data}
+              busy={busy}
+              onSave={async (requiredMap) => {
+                try {
+                  await api('/api/admin/levels', 'POST', { requiredMap });
+                  say('Aturan kolom wajib disimpan.');
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
+            />
+          )}
           {tab === 'ekspor' && <EksporTab data={data} busy={busy} onDownload={download} />}
         </>
       )}
 
-      {toast && <div className={`toast ${toast.err ? 'err' : ''}`}>{toast.text}</div>}
     </div>
   );
 }
@@ -338,6 +349,7 @@ function UsulanTab({
   onDelete: (ids: string[]) => Promise<void>;
   onSetDapil: (ids: string[], dapil: string) => Promise<void>;
 }) {
+  const { ask } = usePopup();
   const [noDapil, setNoDapil] = useState(false);
   const [bulkDapil, setBulkDapil] = useState('');
   const [level, setLevel] = useState('');
@@ -408,7 +420,7 @@ function UsulanTab({
           className="btn danger sm"
           disabled={!sel.size}
           onClick={async () => {
-            if (!confirm(`Hapus ${sel.size} usulan terpilih? Tindakan ini tidak bisa dibatalkan.`)) return;
+            if (!(await ask(`Hapus ${sel.size} usulan terpilih? Tindakan ini tidak bisa dibatalkan.`, { title: 'Hapus usulan?', okLabel: 'Ya, hapus', danger: true }))) return;
             await onDelete([...sel]);
             setSel(new Set());
           }}
@@ -538,6 +550,42 @@ function Row({ s, g, checked, onCheck, busy, onDownload, onSetDapil }: { s: Subm
 
 // ───────────────────────── Atur Dapil ─────────────────────────
 
+function KolomTab({ data, busy, onSave }: { data: AppData; busy: boolean; onSave: (m: Record<string, boolean>) => Promise<void> }) {
+  const [req, setReq] = useState<Record<string, boolean>>(() => ({ ...defaultRequiredMap(), ...(data.settings.required || {}) }));
+  const saved = { ...defaultRequiredMap(), ...(data.settings.required || {}) };
+  const dirty = FIELDS.some((f) => !!req[f.key] !== !!saved[f.key]);
+  const nReq = FIELDS.filter((f) => req[f.key]).length;
+  return (
+    <div className="card">
+      <h2>Atur kolom wajib diisi</h2>
+      <p className="sub">
+        Semua kolom Rekap tampil di formulir. Centang <b>Wajib</b> bagi kolom yang harus diisi sebelum usulan bisa dikirim ({nReq} wajib saat ini). Berlaku juga saat pengusul mengubah usulannya.
+      </p>
+      {SECTIONS.map((sec) => (
+        <div key={sec} style={{ marginBottom: 14 }}>
+          <div className="sect">{sec}</div>
+          {FIELDS.filter((f) => f.section === sec).map((f) => (
+            <label key={f.key} className="radio" style={{ display: 'flex', gap: 8, padding: '6px 0', cursor: 'pointer' }}>
+              <input type="checkbox" checked={!!req[f.key]} onChange={(e) => setReq({ ...req, [f.key]: e.target.checked })} />
+              <span>
+                {f.label} {req[f.key] ? <b>— wajib</b> : <span style={{ color: 'var(--muted)' }}>— boleh kosong</span>}
+              </span>
+            </label>
+          ))}
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn sm" disabled={busy || !dirty} onClick={() => onSave(req)}>
+          Simpan
+        </button>
+        <button className="btn ghost sm" disabled={busy} onClick={() => setReq(defaultRequiredMap())}>
+          Kembalikan bawaan
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function DapilTab({ data, busy, onSave }: { data: AppData; busy: boolean; onSave: (level: LevelKey, list: string) => Promise<void> }) {
   const [text, setText] = useState<Record<string, string>>(() =>
     Object.fromEntries(LEVELS.map((l) => [l.key, (data.settings.dapil?.[l.key] || []).join('\n')])),
@@ -593,6 +641,7 @@ function GrupTab({
   onSetSaluran: (kode: string, saluran: string) => void;
   onDelete: (kode: string) => void;
 }) {
+  const { ask } = usePopup();
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [up, setUp] = useState(false);
@@ -647,7 +696,7 @@ function GrupTab({
             className="btn sm"
             disabled={!file || up}
             onClick={async () => {
-              if (mode === 'replace' && !confirm('Semua kode grup lama akan diganti dengan isi berkas ini. Lanjutkan?')) return;
+              if (mode === 'replace' && !(await ask('Semua kode grup lama akan diganti dengan isi berkas ini.', { title: 'Ganti semua kode grup?', okLabel: 'Ya, ganti', danger: true }))) return;
               setUp(true);
               await onUpload(file!, mode);
               setUp(false);

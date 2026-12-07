@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import type { Group, Submission } from './types';
 import { levelLabel } from './constants';
 import { fmtTanggal } from './util';
+import { DOK, riwayatText } from './fields';
 
 // Urutan kolom sama persis dengan sheet "Rekap Data BCAD" pada FJ-1 (A..AP),
 // ditambah kolom bantu di kanan (kode grup, nama grup, asal kandidat, waktu usulan).
@@ -108,9 +109,32 @@ export async function buildRekap(subs: Submission[], groups: Group[]): Promise<B
     v[7] = s.hpPengusul;
     v[10] = s.namaKandidat;
     v[18] = s.alasan || '';
+    const x = s.extra || {};
+    v[8] = x.jabatanPengusul || '';
+    v[9] = x.alasanPengusulan || '';
+    v[11] = x.namaPanggilan || '';
+    v[13] = x.statusNikah || '';
+    v[14] = x.alamatKtp || '';
+    v[15] = x.domisili === 'Sama dengan alamat KTP' ? x.domisili : x.alamatDomisili || x.domisili || '';
+    v[16] = x.asn || '';
+    v[17] = x.jenjang || '';
+    v[20] = x.nik || '';
+    v[23] = x.email || '';
+    v[25] = x.pekerjaan || '';
+    v[26] = x.wajibMundur || '';
+    v[27] = x.statusAnggota || '';
+    v[28] = x.anggotaSejak ? Number(x.anggotaSejak) : '';
+    v[29] = x.aktifUpa || '';
+    v[30] = x.jabatanStruktur || '';
+    v[31] = x.pembimbingUpa || '';
+    v[32] = x.hpPembimbing || '';
+    v[33] = x.bersediaUpa === 'Ya' ? 'Ya' : '';
+    v[34] = riwayatText(x.riwayat || '');
+    DOK.forEach((d, i) => (v[35 + i] = x[d.key] === 'Ya' ? '✓' : ''));
+    v[41] = x.catatan || '';
     v[12] = s.jenisKelamin;
     v[19] = s.usia ? Number(s.usia) : '';
-    v[21] = fmtTanggal(s.tanggalLahir);
+    v[21] = [x.tempatLahir, fmtTanggal(s.tanggalLahir)].filter(Boolean).join(', ');
     v[22] = s.hpKandidat;
     v[24] = s.pendidikan;
     v[42] = s.kodeGrup;

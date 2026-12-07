@@ -4,6 +4,7 @@ import { FJ1_B64, BAJ1_B64 } from './templates';
 import { LEVELS } from './constants';
 import type { Group, Submission } from './types';
 import { BULAN, HARI, fmtTanggal } from './util';
+import { DOK, parseRiwayat } from './fields';
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
@@ -35,6 +36,25 @@ function findLabelCell(doc: El, label: string): El | null {
     if (ownText(tc) === want) return tc;
   }
   return null;
+}
+
+function findLabelCellStartsWith(doc: El, prefix: string): El | null {
+  const want = prefix.replace(/\s+/g, ' ').trim();
+  for (const tc of desc(doc, 'tc')) if (ownText(tc).startsWith(want)) return tc;
+  return null;
+}
+
+/** Centang kotak mandiri (di luar sel nilai) yang teks di sampingnya diawali `text`. */
+function checkFree(doc: El, text: string) {
+  for (const sdt of desc(doc, 'sdt')) {
+    let n = sdt.nextSibling;
+    while (n && n.nodeType !== 1) n = n.nextSibling;
+    const txt = n ? textOfNode(n).trim() : '';
+    if (txt && txt.startsWith(text) && sdt.getElementsByTagName('w14:checkbox')[0]) {
+      setCheckbox(sdt, true);
+      return;
+    }
+  }
 }
 
 function mkRun(doc: El, text: string, sz = 18): El {
@@ -137,7 +157,25 @@ export async function buildFJ1(s: Submission, g?: Group): Promise<Buffer> {
   setValueAfter(doc, '9. Alasan diusulkan *', s.alasan || '');
   checkOption(doc, '3. Jenis kelamin *', s.jenisKelamin);
   const asal = [s.kecamatanAsal && `Kec. ${s.kecamatanAsal}`, s.kabKotaAsal].filter(Boolean).join(', ');
-  if (asal) setValueAfter(doc, '5. Alamat sesuai KTP *', `Asal: ${asal}`);
+  if (asal && !(s.extra && s.extra.alamatKtp)) setValueAfter(doc, '5. Alamat sesuai KTP *', `Asal: ${asal}`);
+
+  const x = s.extra || {};
+  // A. tambahan pengusul
+  setValueAfter(doc, 'Jabatan pengusul', x.jabatanPengusul || '');
+  setValueAfter(doc, 'Alasan pengusulan (ringkas)', x.alasanPengusulan || '');
+  // B. tambahan profil
+  setValueAfter(doc, '2. Nama panggilan atau yang akrab dikenal *', x.namaPanggilan || '');
+  checkOption(doc, '4. Status pernikahan *', x.statusNikah || '');
+  if (x.alamatKtp) setValueAfter(doc, '5. Alamat sesuai KTP *', x.alamatKtp);
+  if (x.domisili === 'Sama dengan alamat KTP') checkOption(doc, '6. Alamat domisili *', 'Sama dengan alamat KTP');
+  else if (x.alamatDomisili) {
+    const lab = findLabelCell(doc, '6. Alamat domisili *');
+    const val = lab && nextEl(lab);
+    const p0 = val && kids(val, 'p')[0];
+    if (p0) p0.appendChild(mkRun(doc, ` ${x.alamatDomisili}`, 18));
+  }
+  checkOption(doc, '7. ASN/PNS atau bukan *', x.asn || '');
+  checkOption(doc, '8. Jenjang anggota *', x.jenjang || '');
 
   // Usia: paragraf "........ tahun" di dalam sel nilai
   if (s.usia) {
@@ -151,7 +189,52 @@ export async function buildFJ1(s: Submission, g?: Group): Promise<Buffer> {
   }
 
   // C. Identitas
-  setValueAfter(doc, 'Tempat dan tanggal lahir', fmtTanggal(s.tanggalLahir));
+  setValueAfter(doc, 'Tempat dan tanggal lahir', [x.tempatLahir, fmtTanggal(s.tanggalLahir)].filter(Boolean).join(', '));
+  setValueAfter(doc, 'NIK (16 digit)', x.nik || '');
+  setValueAfter(doc, 'Alamat surel (e-mail)', x.email || '');
+  setValueAfter(doc, 'Pekerjaan / instansi', x.pekerjaan || '');
+  if (x.wajibMundur) {
+    const lab = findLabelCellStartsWith(doc, 'Berstatus ASN, TNI, Polri');
+    const val = lab && nextEl(lab);
+    if (val)
+      for (const sdt of desc(val, 'sdt')) {
+        let n = sdt.nextSibling;
+        while (n && n.nodeType !== 1) n = n.nextSibling;
+        if (n && textOfNode(n).trim() === (x.wajibMundur === 'Ya' ? 'Ya' : 'Tidak')) setCheckbox(sdt, true);
+      }
+  }
+  // D. Keanggotaan dan UPA
+  checkOption(doc, 'Status keanggotaan *', x.statusAnggota || '');
+  setValueAfter(doc, 'Anggota Partai sejak tahun', x.anggotaSejak || '');
+  checkOption(doc, 'Aktif mengikuti UPA', x.aktifUpa || '');
+  setValueAfter(doc, 'Jabatan dalam Struktur Partai', x.jabatanStruktur || '');
+  setValueAfter(doc, 'Nama pembimbing UPA', x.pembimbingUpa || '');
+  setValueAfter(doc, 'Nomor HP pembimbing UPA', x.hpPembimbing || '');
+  if (x.bersediaUpa === 'Ya') checkFree(doc, 'Saya menyatakan bersedia mengikuti kegiatan Usroh');
+  // E. Riwayat organisasi
+  const rw = parseRiwayat(x.riwayat || '');
+  if (rw.length) {
+    const hdr = findLabelCell(doc, 'Organisasi / lembaga');
+    const table = hdr && hdr.parentNode && hdr.parentNode.parentNode;
+    if (table) {
+      const rows = kids(table, 'tr');
+      rw.slice(0, 5).forEach((r, i) => {
+        const tr = rows[1 + i];
+        if (!tr) return;
+        const tcs = kids(tr, 'tc');
+        const put = (tc: El, v: string) => {
+          if (!tc || !v) return;
+          const p = kids(tc, 'p')[0];
+          if (p) p.appendChild(mkRun(doc, v, 18));
+        };
+        put(tcs[1], r.org);
+        put(tcs[2], r.jabatan);
+        put(tcs[3], r.periode);
+      });
+    }
+  }
+  // F. Kelengkapan dokumen
+  for (const d of DOK) if (x[d.key] === 'Ya') checkFree(doc, d.docx);
   setValueAfter(doc, 'Nomor HP / WhatsApp *', s.hpKandidat);
   checkOption(doc, 'Pendidikan terakhir', s.pendidikan);
 

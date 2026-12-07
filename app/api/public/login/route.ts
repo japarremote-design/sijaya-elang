@@ -15,11 +15,11 @@ export async function POST(req: NextRequest) {
   } catch {}
   const kode = normKode(b?.kode);
   const sandi = normKode(b?.sandi);
-  if (!kode || !sandi) return fail('Isi kode grup dan kata sandi.');
+  if (!kode || !sandi) return fail('Isi user dan kata sandi.');
   try {
     const d = await readData();
     const g = d.groups.find((x) => x.kode === kode);
-    if (!g || !g.aktif || sandi !== passwordOfKode(kode)) return fail('Kode grup atau kata sandi salah.', 401);
+    if (!g || !g.aktif || sandi !== passwordOfKode(kode)) return fail('User atau kata sandi salah.', 401);
     const res = NextResponse.json({ ok: true, kode: g.kode, nama: g.nama, saluran: g.saluran || '' });
     res.cookies.set(GROUP_COOKIE, makeGroupToken(g.kode), cookieOptions());
     return res;
