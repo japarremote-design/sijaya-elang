@@ -13,20 +13,27 @@ export async function GET(req: NextRequest) {
   const g = guard(req);
   if (g) return g;
   const q = req.nextUrl.searchParams;
-  const kode = normKode(q.get('kode') || '');
+  const kodeRaw = q.get('kode') || '';
+  const semua = !kodeRaw || kodeRaw === '*';
+  const kode = semua ? '' : normKode(kodeRaw);
   const level = q.get('level') || 'dprd_kab';
-  if (!kode) return fail('Pilih grup terlebih dulu.');
   try {
     const d = await readData({ fresh: true });
-    const grp = d.groups.find((x) => x.kode === kode);
-    if (!grp) return fail('Kode grup tidak ditemukan.', 404);
-    const subs = d.submissions.filter((s) => s.kodeGrup === kode && s.level === level);
+    const grp = kode ? d.groups.find((x) => x.kode === kode) : undefined;
+    if (kode && !grp) return fail('Kode grup tidak ditemukan.', 404);
+    const subs = d.submissions.filter((s) => (!kode || s.kodeGrup === kode) && s.level === level);
+    const st = d.settings.baj || { kabkota: '', provinsi: 'Jawa Timur', tempat: '', tanggal: '' };
+    // nilai dari pengaturan admin; parameter URL (bila ada) menimpa
+    const pick = (k: 'kabkota' | 'provinsi' | 'tempat' | 'tanggal', n: number) => (q.has(k) ? clean(q.get(k) || '', n) : st[k]);
+    const kabkota = pick('kabkota', 80) || grp?.kabkota || '';
     const buf = await buildBAJ1(subs, grp, {
       levelKey: level,
-      tempat: clean(q.get('tempat') || '', 80),
-      tanggal: clean(q.get('tanggal') || '', 10),
+      tempat: pick('tempat', 80),
+      tanggal: pick('tanggal', 10),
+      kabkota,
+      provinsi: pick('provinsi', 80) || grp?.provinsi || 'Jawa Timur',
     });
-    const nm = (grp.kabkota || grp.nama).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || kode;
+    const nm = (kabkota || grp?.nama || 'Semua grup').replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'BAJ-1';
     return new Response(new Uint8Array(buf), {
       headers: {
         'Content-Type': DOCX,

@@ -67,6 +67,12 @@ function normalize(raw: any): AppData {
         dprd_kab: { open: raw?.settings?.levels?.dprd_kab?.open !== false },
       },
       closedMessage: typeof raw?.settings?.closedMessage === 'string' ? raw.settings.closedMessage : base.settings.closedMessage,
+      baj: {
+        kabkota: String(raw?.settings?.baj?.kabkota ?? ''),
+        provinsi: String(raw?.settings?.baj?.provinsi ?? base.settings.baj!.provinsi),
+        tempat: String(raw?.settings?.baj?.tempat ?? ''),
+        tanggal: String(raw?.settings?.baj?.tanggal ?? ''),
+      },
       requiredSet: raw?.settings?.requiredSet === true,
       required: raw?.settings?.requiredSet === true ? { ...base.settings.required, ...cleanRequired(raw?.settings?.required) } : { ...base.settings.required },
       dapil: {

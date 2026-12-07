@@ -21,6 +21,11 @@ export async function POST(req: NextRequest) {
         if (!LEVELS.some((l) => l.key === k)) throw new Error('Level tidak dikenal.');
         d.settings.levels[k].open = !!b.open;
       }
+      if (b.baj && typeof b.baj === 'object') {
+        const t = (v: any, n: number) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
+        const tg = t(b.baj.tanggal, 10);
+        d.settings.baj = { kabkota: t(b.baj.kabkota, 80), provinsi: t(b.baj.provinsi, 80), tempat: t(b.baj.tempat, 80), tanggal: /^\d{4}-\d{2}-\d{2}$/.test(tg) ? tg : '' };
+      }
       if (b.requiredMap && typeof b.requiredMap === 'object') {
         for (const f of FIELDS) if (typeof b.requiredMap[f.key] === 'boolean') d.settings.required[f.key] = b.requiredMap[f.key];
         d.settings.requiredSet = true;

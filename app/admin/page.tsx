@@ -299,7 +299,22 @@ export default function AdminPage() {
               }}
             />
           )}
-          {tab === 'ekspor' && <EksporTab data={data} busy={busy} onDownload={download} />}
+          {tab === 'ekspor' && (
+            <EksporTab
+              data={data}
+              busy={busy}
+              onDownload={download}
+              onSaveBaj={async (baj) => {
+                try {
+                  await api('/api/admin/levels', 'POST', { baj });
+                  say('Isian BAJ-1 disimpan.');
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
+            />
+          )}
         </>
       )}
 
@@ -792,25 +807,44 @@ function GrupTab({
 
 // ───────────────────────── Ekspor ─────────────────────────
 
-function EksporTab({ data, busy, onDownload }: { data: AppData; busy: boolean; onDownload: (u: string) => void }) {
-  const [kode, setKode] = useState('');
+function EksporTab({ data, busy, onDownload, onSaveBaj }: { data: AppData; busy: boolean; onDownload: (u: string) => void; onSaveBaj: (b: { kabkota: string; provinsi: string; tempat: string; tanggal: string }) => Promise<void> }) {
+  const saved = data.settings.baj || { kabkota: '', provinsi: 'Jawa Timur', tempat: '', tanggal: '' };
+  const [kode, setKode] = useState('*');
   const [level, setLevel] = useState<LevelKey>('dprd_kab');
-  const [tempat, setTempat] = useState('');
-  const [tanggal, setTanggal] = useState('');
+  const [baj, setBaj] = useState(saved);
   const [rLevel, setRLevel] = useState('');
+  const dirty = (['kabkota', 'provinsi', 'tempat', 'tanggal'] as const).some((k) => baj[k] !== saved[k]);
 
-  const n = useMemo(() => data.submissions.filter((s) => s.kodeGrup === kode && s.level === level).length, [data.submissions, kode, level]);
+  const n = useMemo(() => data.submissions.filter((s) => (kode === '*' || s.kodeGrup === kode) && s.level === level).length, [data.submissions, kode, level]);
 
   return (
     <>
       <div className="card">
         <h2>BAJ-1 · Berita Acara Penjaringan</h2>
-        <p className="sub">Dibuat per grup dan per tingkat dari usulan yang sudah masuk. Daftar BCAD, ringkasan, dan nama daerah terisi otomatis.</p>
+        <p className="sub">
+          Isian di bawah dipakai pada paragraf pembuka BAJ-1 (hari, tanggal, bulan, tahun, tempat, nama DPD, provinsi). Tabel daftar BCAD terisi otomatis dari usulan yang masuk, urut per dapil.
+        </p>
         <div className="grid2">
           <div className="field">
-            <label>Grup</label>
+            <label>Nama DPD (kabupaten/kota)</label>
+            <input type="text" value={baj.kabkota} onChange={(e) => setBaj({ ...baj, kabkota: e.target.value })} placeholder="Mis. Bangkalan" />
+          </div>
+          <div className="field">
+            <label>Provinsi</label>
+            <input type="text" value={baj.provinsi} onChange={(e) => setBaj({ ...baj, provinsi: e.target.value })} placeholder="Jawa Timur" />
+          </div>
+          <div className="field">
+            <label>Tempat pelaksanaan</label>
+            <input type="text" value={baj.tempat} onChange={(e) => setBaj({ ...baj, tempat: e.target.value })} placeholder="Mis. Kantor DPD PKS Bangkalan" />
+          </div>
+          <div className="field">
+            <label>Tanggal pelaksanaan</label>
+            <input type="date" value={baj.tanggal} onChange={(e) => setBaj({ ...baj, tanggal: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>Usulan dari</label>
             <select value={kode} onChange={(e) => setKode(e.target.value)}>
-              <option value="">— pilih grup —</option>
+              <option value="*">Semua grup / jalur</option>
               {data.groups.map((g) => (
                 <option key={g.kode} value={g.kode}>
                   {g.kode} · {g.nama}
@@ -828,22 +862,22 @@ function EksporTab({ data, busy, onDownload }: { data: AppData; busy: boolean; o
               ))}
             </select>
           </div>
-          <div className="field">
-            <label>Tempat (opsional)</label>
-            <input type="text" value={tempat} onChange={(e) => setTempat(e.target.value)} placeholder="Mis. Bangkalan" />
-          </div>
-          <div className="field">
-            <label>Tanggal pelaksanaan (opsional)</label>
-            <input type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
-          </div>
         </div>
-        <button
-          className="btn"
-          disabled={busy || !kode}
-          onClick={() => onDownload(`/api/admin/export/baj1?${new URLSearchParams({ kode, level, tempat, tanggal })}`)}
-        >
-          Unduh BAJ-1 (.docx){kode ? ` · ${n} BCAD` : ''}
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn ghost" disabled={busy || !dirty} onClick={() => onSaveBaj(baj)}>
+            Simpan isian
+          </button>
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={async () => {
+              if (dirty) await onSaveBaj(baj);
+              onDownload(`/api/admin/export/baj1?${new URLSearchParams({ kode, level })}`);
+            }}
+          >
+            Unduh BAJ-1 (.docx) · {n} BCAD
+          </button>
+        </div>
       </div>
 
       <div className="card">

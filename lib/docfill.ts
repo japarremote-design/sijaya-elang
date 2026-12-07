@@ -247,14 +247,16 @@ export interface BajOptions {
   levelKey: string;
   tempat?: string;
   tanggal?: string; // yyyy-mm-dd
+  kabkota?: string; // X: nama DPD kabupaten/kota
+  provinsi?: string; // Y
 }
 
 export async function buildBAJ1(subs: Submission[], g: Group | undefined, opt: BajOptions): Promise<Buffer> {
   const { zip, doc } = await loadDocx(BAJ1_B64);
   const lvl = LEVELS.find((l) => l.key === opt.levelKey);
   const lvlName = lvl ? lvl.fjLabel : 'DPRD Kabupaten/Kota';
-  const kabkota = g?.kabkota || '';
-  const provinsi = g?.provinsi || 'Jawa Timur';
+  const kabkota = opt.kabkota || g?.kabkota || '';
+  const provinsi = opt.provinsi || g?.provinsi || 'Jawa Timur';
   const dapilSet = new Set(subs.map((s) => s.dapil.trim()).filter(Boolean));
 
   // tanggal
