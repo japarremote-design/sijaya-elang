@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { mutateData, readData } from '@/lib/store';
 import { json, fail, rateLimit, ipOf } from '@/lib/util';
 import { groupFromReq } from '@/lib/auth';
-import { parseSubmission } from '@/lib/validate';
+import { parseSubmission, requiredFor } from '@/lib/validate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,7 +37,7 @@ export async function PATCH(req: NextRequest) {
   if (!id) return fail('Usulan tidak dikenal.');
   try {
     const saved = await mutateData(`ubah usulan ${kode}`, (d) => {
-      const parsed = parseSubmission(b, d.settings.required);
+      const parsed = parseSubmission(b, requiredFor(d, b?.level));
       if ('error' in parsed) throw new Error('__INVALID__' + parsed.error);
       const g = d.groups.find((x) => x.kode === kode);
       if (!g || !g.aktif) throw new Error('__NOGROUP__');

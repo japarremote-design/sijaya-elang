@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { mutateData } from '@/lib/store';
 import { json, fail, rateLimit, ipOf } from '@/lib/util';
-import { parseSubmission } from '@/lib/validate';
+import { parseSubmission, requiredFor } from '@/lib/validate';
 import type { Submission } from '@/lib/types';
 import crypto from 'crypto';
 import { groupFromReq } from '@/lib/auth';
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
   try {
     await mutateData(`usulan ${kodeGrup}`, (d) => {
-      const parsed = parseSubmission(b, d.settings.required);
+      const parsed = parseSubmission(b, requiredFor(d, b?.level));
       if ('error' in parsed) throw new Error('__INVALID__' + parsed.error);
       const level = parsed.value.level;
       const sub: Submission = { id, createdAt, kodeGrup, ...parsed.value };

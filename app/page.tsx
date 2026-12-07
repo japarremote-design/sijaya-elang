@@ -226,6 +226,7 @@ export default function Page() {
     if (!level) return setError('Pilih tingkat pemilihan dulu.');
     for (const f of FIELDS) {
       if (!required[f.key]) continue;
+      if (f.key === 'dapil' && !dapilList.length) continue;
       if (f.key === 'alamatDomisili' && extra.domisili !== 'Berbeda (isi alamat)') continue;
       if (!valueOf(f.key).trim()) {
         setOpenSec((o) => ({ ...o, [f.section]: true }));

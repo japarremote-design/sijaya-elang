@@ -67,7 +67,8 @@ function normalize(raw: any): AppData {
         dprd_kab: { open: raw?.settings?.levels?.dprd_kab?.open !== false },
       },
       closedMessage: typeof raw?.settings?.closedMessage === 'string' ? raw.settings.closedMessage : base.settings.closedMessage,
-      required: { ...base.settings.required, ...cleanRequired(raw?.settings?.required) },
+      requiredSet: raw?.settings?.requiredSet === true,
+      required: raw?.settings?.requiredSet === true ? { ...base.settings.required, ...cleanRequired(raw?.settings?.required) } : { ...base.settings.required },
       dapil: {
         dpr_ri: dapilOf(raw, 'dpr_ri', base),
         dprd_prov: dapilOf(raw, 'dprd_prov', base),

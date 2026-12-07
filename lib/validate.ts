@@ -5,6 +5,13 @@ import type { Submission } from './types';
 
 export type SubmissionFields = Omit<Submission, 'id' | 'createdAt' | 'kodeGrup' | 'updatedAt'>;
 
+/** Aturan wajib untuk satu level: dapil tidak diwajibkan bila admin belum mengisi daftar dapil level itu. */
+export function requiredFor(d: { settings: { required: Record<string, boolean>; dapil: Record<string, string[]> } }, level: string): Record<string, boolean> {
+  const r = { ...d.settings.required };
+  if (!(d.settings.dapil?.[level] || []).length) r.dapil = false;
+  return r;
+}
+
 /** Validasi + pembersihan isian usulan (dipakai kirim baru dan ubah). `required` = aturan wajib dari admin. */
 export function parseSubmission(b: any, required: Record<string, boolean> = defaultRequiredMap()): { error: string } | { value: SubmissionFields } {
   const level = clean(b?.level, 20) as LevelKey;

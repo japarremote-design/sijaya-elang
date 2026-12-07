@@ -23,6 +23,7 @@ export async function POST(req: NextRequest) {
       }
       if (b.requiredMap && typeof b.requiredMap === 'object') {
         for (const f of FIELDS) if (typeof b.requiredMap[f.key] === 'boolean') d.settings.required[f.key] = b.requiredMap[f.key];
+        d.settings.requiredSet = true;
       }
       if (b.dapilLevel) {
         const k = clean(b.dapilLevel, 20) as LevelKey;

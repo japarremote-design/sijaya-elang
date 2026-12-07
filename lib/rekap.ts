@@ -128,7 +128,7 @@ export async function buildRekap(subs: Submission[], groups: Group[]): Promise<B
     v[30] = x.jabatanStruktur || '';
     v[31] = x.pembimbingUpa || '';
     v[32] = x.hpPembimbing || '';
-    v[33] = x.bersediaUpa === 'Ya' ? 'Ya' : '';
+    v[33] = x.bersediaUpa || '';
     v[34] = riwayatText(x.riwayat || '');
     DOK.forEach((d, i) => (v[35 + i] = x[d.key] === 'Ya' ? '✓' : ''));
     v[41] = x.catatan || '';
