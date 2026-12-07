@@ -3,7 +3,7 @@ import { SALURAN } from './constants';
 import type { Group } from './types';
 import { clean, normKode } from './util';
 
-const HEAD = ['Kode Grup *', 'Nama Grup *', 'Saluran', 'Kabupaten/Kota', 'Provinsi', 'Status', 'Keterangan'];
+const HEAD = ['Kode Grup *', 'Nama Grup', 'Saluran', 'Kabupaten/Kota', 'Provinsi', 'Status', 'Keterangan'];
 const GREEN = 'FF1D4A38';
 
 export async function buildGroupTemplate(): Promise<Buffer> {
@@ -68,7 +68,7 @@ export async function buildGroupTemplate(): Promise<Buffer> {
   [
     'PETUNJUK',
     '1. Kode Grup: huruf/angka tanpa spasi, mis. DPD-BKL-01. Tidak membedakan huruf besar/kecil.',
-    '2. Nama Grup: nama yang tampil saat pengusul memasukkan kode, dan ditulis di dokumen FJ-1/BAJ-1.',
+    '2. Nama Grup: boleh dikosongkan (otomatis jadi "Grup <kode>"). Nama ini tampil saat pengusul memasukkan kode dan ditulis di dokumen FJ-1/BAJ-1.',
     '3. Saluran: pilih dari daftar (DPD, DPC, DPRa, dan seterusnya). Dipakai untuk mencentang "Saluran pengusul" di FJ-1 dan kolom di BAJ-1.',
     '4. Kabupaten/Kota & Provinsi: dipakai untuk bagian Ringkasan BAJ-1. Provinsi kosong dianggap Jawa Timur.',
     '5. Status: Aktif / Nonaktif. Kode nonaktif tidak bisa dipakai untuk mengirim usulan.',
@@ -109,16 +109,12 @@ export async function parseGroupWorkbook(buf: Buffer | ArrayBuffer): Promise<Par
   for (let r = headerRow + 1; r <= ws.rowCount; r++) {
     const row = ws.getRow(r);
     const kode = normKode(cellText(row.getCell(1)));
-    const nama = clean(cellText(row.getCell(2)), 120);
-    if (!kode && !nama) continue;
+    const namaRaw = clean(cellText(row.getCell(2)), 120);
+    if (!kode && !namaRaw) continue;
     const ket = clean(cellText(row.getCell(7)), 200);
     if (/^contoh$/i.test(ket)) continue; // baris contoh bawaan template
     if (!kode) {
       skipped.push({ row: r, reason: 'Kode Grup kosong' });
-      continue;
-    }
-    if (!nama) {
-      skipped.push({ row: r, reason: `Nama Grup kosong (${kode})` });
       continue;
     }
     if (!/^[A-Z0-9._\-\/]+$/.test(kode)) {
@@ -130,6 +126,7 @@ export async function parseGroupWorkbook(buf: Buffer | ArrayBuffer): Promise<Par
       continue;
     }
     seen.add(kode);
+    const nama = namaRaw || `Grup ${kode}`; // nama boleh kosong
     const status = clean(cellText(row.getCell(6)), 20).toLowerCase();
     groups.push({
       kode,

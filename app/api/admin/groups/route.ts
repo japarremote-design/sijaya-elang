@@ -27,7 +27,10 @@ export async function POST(req: NextRequest) {
   } catch (e: any) {
     return fail(e?.message || 'Berkas Excel tidak bisa dibaca.');
   }
-  if (!parsed.groups.length) return fail('Tidak ada baris kode grup yang valid di berkas ini.');
+  if (!parsed.groups.length) {
+    const why = parsed.skipped.slice(0, 3).map((x) => `baris ${x.row}: ${x.reason}`).join('; ');
+    return fail(`Tidak ada kode grup yang valid di berkas ini.${why ? ' ' + why + '.' : ' Isi kode mulai baris 5 di sheet "Kode Grup".'}`);
+  }
 
   try {
     const res = await mutateData(`kode grup: unggah ${parsed.groups.length} (${mode})`, (d) => {
