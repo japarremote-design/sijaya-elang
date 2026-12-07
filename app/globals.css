@@ -146,5 +146,5 @@ code { background: #f1efec; padding: 1px 6px; border-radius: 6px; font-size: 0.9
 .dapil-in { width: 150px; min-width: 120px; padding: 6px 8px; font-size: 14px; }
 
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-.grid3 textarea { font: inherit; padding: 10px; border: 1px solid var(--line, #e5ddd6); border-radius: 10px; resize: vertical; }
+.grid3 textarea, .card textarea { font: inherit; padding: 10px; border: 1px solid var(--line, #e5ddd6); border-radius: 10px; resize: vertical; }
 .grid3 .card + .card { margin-top: 0; }

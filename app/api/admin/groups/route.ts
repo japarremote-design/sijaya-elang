@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server';
 import { mutateData } from '@/lib/store';
 import { parseGroupWorkbook } from '@/lib/groupsxlsx';
-import { json, fail, guard, normKode } from '@/lib/util';
+import { json, fail, guard, normKode, clean } from '@/lib/util';
+import type { Group } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -97,5 +98,53 @@ export async function DELETE(req: NextRequest) {
     return json({ ok: true });
   } catch (e: any) {
     return fail(e?.message || 'Gagal menghapus.', 500);
+  }
+}
+
+// Daftar kode grup dari kotak teks (seperti dapil): satu baris satu grup, "KODE" atau "KODE, Nama grup".
+// Isi kotak = daftar lengkap: yang tidak ada di kotak dihapus; data lain (saluran, kab/kota, status) dipertahankan.
+export async function PUT(req: NextRequest) {
+  const g = guard(req);
+  if (g) return g;
+  let b: any = {};
+  try {
+    b = await req.json();
+  } catch {}
+  const lines = String(b?.text || '').split(/\r?\n/);
+  const wanted = new Map<string, string>();
+  const bad: string[] = [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    const parts = line.split(/\t|,|;|\|/);
+    const kode = normKode(parts[0]);
+    if (!kode || !/^[A-Z0-9][A-Z0-9_\-./]*$/.test(kode)) {
+      bad.push(clean(line, 30));
+      continue;
+    }
+    if (!wanted.has(kode) || clean(parts.slice(1).join(' '), 120)) wanted.set(kode, clean(parts.slice(1).join(' '), 120));
+  }
+  if (bad.length) return fail(`Kode tidak valid: ${bad.slice(0, 3).join(' | ')}. Pakai huruf/angka tanpa spasi, mis. 26D101L.`);
+  if (wanted.size > 2000) return fail('Maksimal 2000 kode grup.');
+  try {
+    const res = await mutateData(`kode grup: simpan daftar (${wanted.size})`, (d) => {
+      const old = new Map(d.groups.map((x) => [x.kode, x]));
+      let added = 0,
+        removed = 0;
+      const next: Group[] = [];
+      for (const [kode, nama] of wanted) {
+        const ex = old.get(kode);
+        if (ex) next.push({ ...ex, nama: nama || ex.nama });
+        else {
+          added++;
+          next.push({ kode, nama: nama || `Grup ${kode}`, saluran: '', kabkota: '', provinsi: 'Jawa Timur', aktif: true });
+        }
+      }
+      for (const k of old.keys()) if (!wanted.has(k)) removed++;
+      d.groups = next;
+      return { added, removed, total: next.length };
+    });
+    return json({ ok: true, ...res });
+  } catch (e: any) {
+    return fail(e?.message || 'Gagal menyimpan.', 500);
   }
 }

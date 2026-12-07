@@ -229,6 +229,16 @@ export default function AdminPage() {
                   say(e.message, true);
                 }
               }}
+              onSaveList={async (text, removing) => {
+                if (removing > 0 && !confirm(`${removing} kode grup akan dihapus (usulan yang sudah masuk tidak ikut terhapus). Lanjutkan?`)) return;
+                try {
+                  const j = await api('/api/admin/groups', 'PUT', { text });
+                  say(`Daftar kode grup disimpan: ${j.added} baru, ${j.removed} dihapus, total ${j.total}.`);
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
               onToggle={async (kode, aktif) => {
                 try {
                   await api('/api/admin/groups', 'PATCH', { kode, aktif });
@@ -549,10 +559,12 @@ function GrupTab({
   onUpload,
   onToggle,
   onDelete,
+  onSaveList,
 }: {
   data: AppData;
   busy: boolean;
   onDownload: (u: string) => void;
+  onSaveList: (text: string, removing: number) => Promise<void>;
   onUpload: (f: File, mode: 'merge' | 'replace') => Promise<void>;
   onToggle: (kode: string, aktif: boolean) => void;
   onDelete: (kode: string) => void;
@@ -560,6 +572,12 @@ function GrupTab({
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const [up, setUp] = useState(false);
+  const savedText = useMemo(() => data.groups.map((g) => `${g.kode}, ${g.nama}`).join('\n'), [data.groups]);
+  const [text, setText] = useState(savedText);
+  useEffect(() => setText(savedText), [savedText]);
+  const codesIn = (t: string) => new Set(t.split(/\r?\n/).map((l) => l.split(/\t|,|;|\|/)[0].replace(/\s+/g, '').toUpperCase()).filter(Boolean));
+  const nIn = codesIn(text).size;
+  const removing = data.groups.filter((g) => !codesIn(text).has(g.kode)).length;
   const counts = useMemo(() => {
     const m = new Map<string, number>();
     data.submissions.forEach((s) => m.set(s.kodeGrup, (m.get(s.kodeGrup) || 0) + 1));
@@ -569,7 +587,19 @@ function GrupTab({
   return (
     <>
       <div className="card">
-        <h2>Unggah template kode grup</h2>
+        <h2>Daftar kode grup</h2>
+        <p className="sub">Satu grup per baris: <b>KODE</b> atau <b>KODE, Nama grup</b>. Bisa ditempel langsung dari Excel. Kode yang dihapus dari kotak ikut terhapus saat disimpan ({nIn} kode).</p>
+        <textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={'26D101L, Nama grup\n26D601P'} style={{ width: '100%', fontFamily: 'ui-monospace, monospace' }} />
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <button className="btn sm" disabled={busy || text.trim() === savedText.trim()} onClick={() => onSaveList(text, removing)}>
+            Simpan daftar
+          </button>
+          {removing > 0 && <small style={{ alignSelf: 'center', color: '#b42318' }}>{removing} kode akan dihapus</small>}
+        </div>
+      </div>
+
+      <div className="card">
+        <h2>Atau unggah template Excel</h2>
         <p className="sub">Unduh template, isi kode grup, lalu unggah kembali. Kode yang sama akan diperbarui.</p>
         <div className="toolbar">
           <button className="btn ghost sm" disabled={busy} onClick={() => onDownload('/api/admin/groups/template')}>
@@ -598,7 +628,7 @@ function GrupTab({
 
       <div className="tablewrap" style={{ marginTop: 16 }}>
         {!data.groups.length ? (
-          <div className="empty">Belum ada kode grup. Unggah template di atas supaya pengusul bisa mengirim usulan.</div>
+          <div className="empty">Belum ada kode grup. Isi daftar di atas supaya pengusul bisa mengirim usulan.</div>
         ) : (
           <table>
             <thead>
