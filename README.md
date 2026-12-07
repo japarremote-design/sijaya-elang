@@ -25,7 +25,7 @@ Sistem Informasi Penjaringan dan Penyaringan Bakal Calon Anggota Dewan. *Kejayaa
 
 4. Deploy, buka `/admin`, masuk, tab **Kode Grup** → unduh template → isi → unggah.
 
-`data.json` dibuat otomatis saat pertama kali ada data. Jika kode dan data ada di satu repo, `vercel.json` sudah melewati build ulang untuk commit yang hanya mengubah `data.json`.
+`data.json` dibuat otomatis saat pertama kali ada data. Pakai repo data terpisah (seperti di atas) supaya setiap usulan baru tidak memicu build ulang di Vercel.
 
 ## Keluaran dokumen
 
