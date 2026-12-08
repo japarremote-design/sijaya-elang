@@ -12,7 +12,7 @@ export default function Pantau({ onExpired }: { onExpired: () => void }) {
   const [data, setData] = useState<{ groups: G[]; usulan: U[]; jalur: string[] } | null>(null);
   const [err, setErr] = useState('');
   const [tab, setTab] = useState<'upa' | 'usulan'>('upa');
-  const [jalur, setJalur] = useState('UPA');
+  const [jalur, setJalur] = useState('');
   const [status, setStatus] = useState<'semua' | 'sudah' | 'belum'>('semua');
   const [q, setQ] = useState('');
 
@@ -56,7 +56,7 @@ export default function Pantau({ onExpired }: { onExpired: () => void }) {
   return (
     <div className="pantau">
       <div className="stats" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-        <div className="stat"><div className="n">{inJalur.length}</div><div className="t">Grup{jalur ? ` jalur ${jalur}` : ''}</div></div>
+        <div className="stat"><div className="n">{inJalur.length}</div><div className="t">Kode UPA{jalur ? ` (jalur ${jalur})` : ''}</div></div>
         <div className="stat"><div className="n" style={{ color: 'var(--ok)' }}>{sudah}</div><div className="t">Sudah mengirim usulan</div></div>
         <div className="stat"><div className="n" style={{ color: 'var(--bad)' }}>{inJalur.length - sudah}</div><div className="t">Belum mengirim</div></div>
       </div>
