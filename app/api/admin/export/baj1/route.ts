@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { readData } from '@/lib/store';
 import { buildBAJ1 } from '@/lib/docfill';
-import { fail, guard, normKode, clean } from '@/lib/util';
+import { fail, guard, normKode, clean, attach, fileSafe } from '@/lib/util';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,11 +33,11 @@ export async function GET(req: NextRequest) {
       kabkota,
       provinsi: pick('provinsi', 80) || grp?.provinsi || 'Jawa Timur',
     });
-    const nm = (kabkota || grp?.nama || 'Semua grup').replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'BAJ-1';
+    const nm = fileSafe(kabkota || st.kabkota || grp?.nama || '', 50);
     return new Response(new Uint8Array(buf), {
       headers: {
         'Content-Type': DOCX,
-        'Content-Disposition': `attachment; filename="BAJ-1 Berita Acara Penjaringan ${nm}.docx"`,
+        'Content-Disposition': attach(`${nm ? `DPD ${nm} - ` : ''}BAJ-1 Berita Acara Penjaringan.docx`),
         'Cache-Control': 'no-store',
       },
     });

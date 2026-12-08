@@ -91,11 +91,12 @@ export default function AdminPage() {
         throw new Error(j?.error || `Gagal mengunduh (${r.status}).`);
       }
       const cd = r.headers.get('Content-Disposition') || '';
-      const m = /filename="([^"]+)"/.exec(cd);
+      const m5 = /filename\*=UTF-8''([^;]+)/i.exec(cd);
+      const m = m5 || /filename="([^"]+)"/.exec(cd);
       const blob = await r.blob();
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = m ? decodeURIComponent(m[1]) : 'unduhan';
+      a.download = m ? (() => { try { return decodeURIComponent(m[1]); } catch { return m[1]; } })() : 'unduhan';
       document.body.appendChild(a);
       a.click();
       a.remove();

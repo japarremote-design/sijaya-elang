@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { readData } from '@/lib/store';
 import { buildRekap } from '@/lib/rekap';
-import { fail, guard, normKode } from '@/lib/util';
+import { fail, guard, normKode, dpdPrefix, attach } from '@/lib/util';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     return new Response(new Uint8Array(buf), {
       headers: {
         'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="Rekap_Data_BCAD_${stamp}.xlsx"`,
+        'Content-Disposition': attach(`${dpdPrefix(d) ? dpdPrefix(d) + ' - ' : ''}Rekap Data BCAD ${stamp}.xlsx`),
         'Cache-Control': 'no-store',
       },
     });

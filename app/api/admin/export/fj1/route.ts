@@ -2,19 +2,14 @@ import { NextRequest } from 'next/server';
 import JSZip from 'jszip';
 import { readData } from '@/lib/store';
 import { buildFJ1 } from '@/lib/docfill';
-import { fail, guard, normKode } from '@/lib/util';
+import { fail, guard, normKode, dpdPrefix, attach, fileSafe } from '@/lib/util';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const safe = (s: string) =>
-  s
-    .replace(/[^\p{L}\p{N} ._-]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 60) || 'BCAD';
+const safe = (s: string) => fileSafe(s, 60) || 'BCAD';
 
 // ?id=...  -> satu berkas .docx ;  ?level=&kode= (tanpa id) -> .zip semua yang cocok
 export async function GET(req: NextRequest) {
@@ -23,6 +18,7 @@ export async function GET(req: NextRequest) {
   try {
     const d = await readData({ fresh: true });
     const gmap = new Map(d.groups.map((x) => [x.kode, x]));
+    const pre = dpdPrefix(d) ? `${dpdPrefix(d)} - ` : '';
     const id = req.nextUrl.searchParams.get('id');
     if (id) {
       const s = d.submissions.find((x) => x.id === id && !x.deletedAt);
@@ -31,7 +27,7 @@ export async function GET(req: NextRequest) {
       return new Response(new Uint8Array(buf), {
         headers: {
           'Content-Type': DOCX,
-          'Content-Disposition': `attachment; filename="FJ-1 ${safe(s.namaKandidat || 'BCAD')}.docx"`,
+          'Content-Disposition': attach(`${pre}FJ-1 ${safe(s.namaKandidat || 'BCAD')}.docx`),
           'Cache-Control': 'no-store',
         },
       });
@@ -46,13 +42,13 @@ export async function GET(req: NextRequest) {
     for (const s of subs) {
       n++;
       const buf = await buildFJ1(s, gmap.get(s.kodeGrup));
-      zip.file(`FJ-1 ${String(n).padStart(3, '0')} ${safe(s.namaKandidat || 'BCAD')}.docx`, buf);
+      zip.file(`${pre}FJ-1 ${String(n).padStart(3, '0')} ${safe(s.namaKandidat || 'BCAD')}.docx`, buf);
     }
     const out = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
     return new Response(new Uint8Array(out), {
       headers: {
         'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="FJ-1_${new Date().toISOString().slice(0, 10)}.zip"`,
+        'Content-Disposition': attach(`${pre}FJ-1 ${new Date().toISOString().slice(0, 10)}.zip`),
         'Cache-Control': 'no-store',
       },
     });

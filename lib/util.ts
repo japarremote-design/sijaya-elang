@@ -73,3 +73,23 @@ export function rateLimit(key: string, max: number, windowMs: number): boolean {
 
 export const ipOf = (req: NextRequest) =>
   req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+
+/** Bersihkan teks untuk nama berkas (huruf, angka, spasi, . _ -). */
+export const fileSafe = (s: string, max = 60) =>
+  String(s || '')
+    .replace(/[^\p{L}\p{N} ._-]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+
+/** Awalan nama berkas: "DPD Bangkalan" dari isian admin (Nama DPD kabupaten/kota); kosong bila belum diisi. */
+export const dpdPrefix = (d: { settings: { baj?: { kabkota?: string } } }) => {
+  const k = fileSafe(d.settings.baj?.kabkota || '', 50);
+  return k ? `DPD ${k}` : '';
+};
+
+/** Header Content-Disposition aman untuk nama berkas berhuruf non-ASCII. */
+export const attach = (name: string) => {
+  const ascii = name.normalize('NFKD').replace(/[^\x20-\x7E]/g, '').replace(/["\\]/g, '').trim() || 'unduhan';
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+};
