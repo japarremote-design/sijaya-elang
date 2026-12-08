@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { isAdmin } from './auth';
 
 export const json = (data: unknown, status = 200) =>
@@ -69,6 +70,26 @@ export function rateLimit(key: string, max: number, windowMs: number): boolean {
   hits.set(key, arr);
   if (hits.size > 5000) hits.clear();
   return true;
+}
+
+// Pembatas percobaan GAGAL (hanya login yang salah dihitung; login benar tidak menambah hitungan).
+const fails = new Map<string, number[]>();
+export function tooManyFails(key: string, max: number, windowMs: number): boolean {
+  const now = Date.now();
+  const arr = (fails.get(key) || []).filter((t) => now - t < windowMs);
+  fails.set(key, arr);
+  return arr.length >= max;
+}
+export function noteFail(key: string) {
+  const arr = fails.get(key) || [];
+  arr.push(Date.now());
+  fails.set(key, arr);
+  if (fails.size > 5000) fails.clear();
+}
+export function safeEq(a: string, b: string): boolean {
+  const x = crypto.createHash('sha256').update(a).digest();
+  const y = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(x, y);
 }
 
 export const ipOf = (req: NextRequest) =>

@@ -7,7 +7,13 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  if (isViewer(req)) return json({ ok: true, kode: VIEWER_KODE, nama: 'BKAP (hanya lihat)', saluran: '', viewer: true });
+  if (isViewer(req)) {
+    try {
+      const d = await readData();
+      if (d.settings.viewerAktif === false) return json({ ok: false });
+    } catch {}
+    return json({ ok: true, kode: VIEWER_KODE, nama: 'BKAP (hanya lihat)', saluran: '', viewer: true });
+  }
   const kode = groupFromReq(req);
   if (!kode) return json({ ok: false });
   try {

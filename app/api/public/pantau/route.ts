@@ -13,6 +13,7 @@ export async function GET(req: NextRequest) {
   if (!isViewer(req)) return fail('Sesi habis. Silakan masuk lagi.', 401);
   try {
     const d = await readData({ fresh: true });
+    if (d.settings.viewerAktif === false) return fail('Akses BKAP sedang dimatikan oleh admin.', 401);
     const subs = d.submissions.filter((s) => !s.deletedAt);
     const perGrup = new Map<string, { n: number; last: string }>();
     for (const s of subs) {

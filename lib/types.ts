@@ -54,6 +54,7 @@ export interface AppData {
     baj?: { kabkota: string; provinsi: string; tempat: string; tanggal: string }; // isian BAJ-1, diatur admin
     saluranAktif: string[]; // jalur yang tampil di formulir pengusul, diatur admin
     requiredSet?: boolean; // true bila admin sudah menyimpan aturan wajib sendiri
+    viewerAktif?: boolean; // user BKAP (hanya lihat) boleh masuk; admin bisa mematikan
     jalurUsers?: boolean; // user per jalur sudah dibuat (sekali saja)
     required: Record<string, boolean>; // aturan wajib diisi per kolom, diatur admin
   };

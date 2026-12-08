@@ -61,6 +61,7 @@ function normalize(raw: any): AppData {
     version: 1,
     settings: {
       jalurUsers: true,
+      viewerAktif: raw?.settings?.viewerAktif !== false,
       levels: {
         dpr_ri: { open: raw?.settings?.levels?.dpr_ri?.open !== false },
         dprd_prov: { open: raw?.settings?.levels?.dprd_prov?.open !== false },

@@ -233,6 +233,15 @@ export default function AdminPage() {
               sandi={sandi}
               sandiAman={sandiAman}
               viewer={viewer}
+              onViewerAktif={async (aktif) => {
+                try {
+                  await api('/api/admin/levels', 'POST', { viewerAktif: aktif });
+                  await load();
+                  say(aktif ? 'User BKAP diaktifkan.' : 'User BKAP dimatikan. Sesi BKAP yang sedang terbuka ikut ditolak.');
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
               busy={busy}
               onDownload={download}
               onUpload={async (file, mode) => {
@@ -774,10 +783,12 @@ function GrupTab({
   sandi,
   sandiAman,
   viewer,
+  onViewerAktif,
 }: {
   sandi: Record<string, string>;
   sandiAman: boolean;
   viewer: { kode: string; sandi: string } | null;
+  onViewerAktif: (aktif: boolean) => void;
   data: AppData;
   busy: boolean;
   onDownload: (u: string) => void;
@@ -877,6 +888,15 @@ function GrupTab({
         <div className="card" style={{ marginTop: 16 }}>
           <h2>User khusus: {viewer.kode} (hanya lihat)</h2>
           <p className="sub">Masuk lewat halaman login yang sama. Hanya bisa melihat status UPA (sudah/belum mengirim usulan) dan daftar usulan ringkas. Tidak bisa mengunduh, mencetak, atau mengubah data. NIK, HP, dan alamat tidak ditampilkan.</p>
+          {!sandiAman && (
+            <div className="alert info">
+              <b>GROUP_SECRET</b> belum diisi, jadi sandi BKAP hanyalah kode dibalik dan mudah ditebak. Isi <b>GROUP_SECRET</b> di Vercel lalu Redeploy, atau matikan BKAP di bawah.
+            </div>
+          )}
+          <label className="switch" style={{ marginBottom: 12 }}>
+            <input type="checkbox" checked={data.settings.viewerAktif !== false} onChange={(e) => onViewerAktif(e.target.checked)} />
+            <span>{data.settings.viewerAktif !== false ? 'BKAP aktif (bisa masuk)' : 'BKAP dimatikan (tidak bisa masuk)'}</span>
+          </label>
           <div className="toolbar" style={{ marginBottom: 0 }}>
             <span>User: <code>{viewer.kode}</code></span>
             <span>Sandi: <code>{showSandi ? viewer.sandi : '••••••'}</code></span>
@@ -1176,6 +1196,7 @@ const AKSI: Record<string, string> = {
   'pengaturan.pesan': 'Pesan ditutup diubah',
   'admin.masuk': 'Admin masuk',
   'lihat.masuk': 'BKAP (hanya lihat) masuk',
+  'pengaturan.bkap': 'Pengaturan BKAP',
 };
 
 function RiwayatTab({ log }: { log: LogEntry[] }) {

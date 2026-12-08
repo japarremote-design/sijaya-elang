@@ -82,3 +82,11 @@ Menghapus usulan atau kode grup hanya memindahkannya ke tab **Sampah** (soft del
 User **BKAP** masuk lewat halaman login yang sama dengan pengusul. Sandinya dibuat dengan cara yang sama seperti sandi grup (dari `GROUP_SECRET`) dan tampil di admin, tab **Kode Grup**. Kode `BKAP` tidak bisa dipakai sebagai kode grup.
 
 BKAP hanya melihat halaman pantau: status tiap grup (sudah atau belum mengirim usulan, bisa disaring per jalur, bawaan semua jalur) dan daftar usulan ringkas (nama kandidat, tingkat, dapil, jalur, grup). NIK, HP, dan alamat tidak ditampilkan. Tidak ada tombol unduh, ubah, atau hapus; semua API unduh dan admin menolak sesi BKAP; pencetakan halaman diblokir (halaman kosong saat dicetak). Tangkapan layar tidak bisa dicegah. Masuknya BKAP tercatat di Riwayat. Mengganti `GROUP_SECRET` mengganti sandi BKAP.
+
+## Keamanan (hasil audit 9 Des 2026)
+
+- **Kunci login per akun:** hanya percobaan yang salah dihitung. 10 salah per user dari satu alamat, 30 salah per alamat, dan cadangan 60 salah per user dari semua alamat, masing-masing per 10 menit. Admin: 8 salah per alamat dan 50 salah untuk semua alamat. Kunci ini bersifat sementara; setelah 10 menit bisa masuk lagi. Penghitung ada di memori tiap instance Vercel.
+- **Cek Origin** (`proxy.ts`): POST/PUT/PATCH/DELETE ke `/api/*` ditolak (403) bila header Origin berasal dari situs lain.
+- **Grup nonaktif atau dibuang:** tidak bisa login, kirim, maupun melihat daftar usulannya.
+- **Sakelar BKAP:** admin bisa mematikan user BKAP (tab Kode Grup). Sesi BKAP yang sedang terbuka ikut ditolak. Admin diperingatkan bila `GROUP_SECRET` belum diisi.
+- **Tes otomatis:** jalankan server lokal dengan data kosong lalu `node scripts/audit-test.mjs` (57 pemeriksaan: akses tanpa login, lintas peran, IDOR, cookie palsu, Origin, kunci login, sakelar BKAP, header).

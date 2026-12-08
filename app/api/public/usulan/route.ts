@@ -14,6 +14,8 @@ export async function GET(req: NextRequest) {
   if (!kode) return fail('Sesi habis. Silakan masuk lagi.', 401);
   try {
     const d = await readData({ fresh: true });
+    const grp = d.groups.find((x) => x.kode === kode);
+    if (!grp || !grp.aktif || grp.deletedAt) return fail('Sesi habis. Silakan masuk lagi.', 401);
     const items = d.submissions
       .filter((s) => s.kodeGrup === kode && !s.deletedAt)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));

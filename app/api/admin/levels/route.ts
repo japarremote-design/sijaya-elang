@@ -24,6 +24,10 @@ export async function POST(req: NextRequest) {
         d.settings.levels[k].open = !!b.open;
         catat(d, 'admin', 'pengaturan.level', levelLabel(k), b.open ? 'dibuka' : 'ditutup');
       }
+      if (typeof b.viewerAktif === 'boolean') {
+        d.settings.viewerAktif = b.viewerAktif;
+        catat(d, 'admin', 'pengaturan.bkap', 'User BKAP', b.viewerAktif ? 'diaktifkan' : 'dimatikan');
+      }
       if (b.baj && typeof b.baj === 'object') {
         const t = (v: any, n: number) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, n);
         const tg = t(b.baj.tanggal, 10);
