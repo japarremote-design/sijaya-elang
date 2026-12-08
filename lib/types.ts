@@ -1,4 +1,4 @@
-import { DAPIL_SUGGEST, type LevelKey } from './constants';
+import { DAPIL_SUGGEST, SALURAN, type LevelKey } from './constants';
 import { defaultRequiredMap } from './fields';
 
 export interface Group {
@@ -52,6 +52,7 @@ export interface AppData {
     closedMessage: string;
     dapil: Record<LevelKey, string[]>; // daftar pilihan dapil per level, diatur admin
     baj?: { kabkota: string; provinsi: string; tempat: string; tanggal: string }; // isian BAJ-1, diatur admin
+    saluranAktif: string[]; // jalur yang tampil di formulir pengusul, diatur admin
     requiredSet?: boolean; // true bila admin sudah menyimpan aturan wajib sendiri
     jalurUsers?: boolean; // user per jalur sudah dibuat (sekali saja)
     required: Record<string, boolean>; // aturan wajib diisi per kolom, diatur admin
@@ -76,6 +77,7 @@ export const emptyData = (): AppData => ({
       dprd_kab: [...DAPIL_SUGGEST.dprd_kab],
     },
     required: defaultRequiredMap(),
+    saluranAktif: [...SALURAN],
     baj: { kabkota: '', provinsi: 'Jawa Timur', tempat: '', tanggal: '' },
   },
   groups: [],

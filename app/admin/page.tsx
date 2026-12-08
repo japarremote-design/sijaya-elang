@@ -7,7 +7,7 @@ import { APP_NAME, DAPIL_SUGGEST, LEVELS, SALURAN, levelLabel, levelShort, type 
 import { FIELDS, SECTIONS, defaultRequiredMap } from '@/lib/fields';
 import type { AppData, Group, LogEntry, Submission } from '@/lib/types';
 
-type Tab = 'usulan' | 'grup' | 'dapil' | 'kolom' | 'ekspor' | 'sampah' | 'riwayat';
+type Tab = 'usulan' | 'grup' | 'dapil' | 'jalur' | 'kolom' | 'ekspor' | 'sampah' | 'riwayat';
 const PAGE = 50;
 
 const wib = (iso: string) => {
@@ -177,6 +177,7 @@ export default function AdminPage() {
                 ['usulan', `Usulan (${live!.submissions.length})`],
                 ['grup', `Kode Grup (${live!.groups.length})`],
                 ['dapil', 'Atur Dapil'],
+                ['jalur', 'Atur Jalur'],
                 ['kolom', 'Atur Kolom'],
                 ['ekspor', 'Ekspor Dokumen'],
                 ['sampah', `Sampah (${trashSubs.length + trashGroups.length})`],
@@ -194,6 +195,15 @@ export default function AdminPage() {
               data={live!}
               busy={busy}
               onDownload={download}
+              onSetSaluran={async (ids, saluran) => {
+                try {
+                  await api('/api/admin/submissions', 'PATCH', { ids, saluran });
+                  await load();
+                  say(saluran ? `Jalur "${saluran}" disimpan untuk ${ids.length} usulan.` : `Jalur dikosongkan untuk ${ids.length} usulan.`);
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
               onSetDapil={async (ids, dapil) => {
                 try {
                   await api('/api/admin/submissions', 'PATCH', { ids, dapil });
@@ -284,6 +294,21 @@ export default function AdminPage() {
                 try {
                   await api('/api/admin/levels', 'POST', { dapilLevel: level, dapilList: list });
                   say('Daftar dapil disimpan.');
+                  await load();
+                } catch (e: any) {
+                  say(e.message, true);
+                }
+              }}
+            />
+          )}
+          {tab === 'jalur' && (
+            <JalurTab
+              data={live!}
+              busy={busy}
+              onSave={async (list) => {
+                try {
+                  await api('/api/admin/levels', 'POST', { saluranAktif: list });
+                  say('Jalur aktif disimpan.');
                   await load();
                 } catch (e: any) {
                   say(e.message, true);
@@ -390,16 +415,19 @@ function UsulanTab({
   onDownload,
   onDelete,
   onSetDapil,
+  onSetSaluran,
 }: {
   data: AppData;
   busy: boolean;
   onDownload: (u: string) => void;
   onDelete: (ids: string[]) => Promise<void>;
   onSetDapil: (ids: string[], dapil: string) => Promise<void>;
+  onSetSaluran: (ids: string[], saluran: string) => Promise<void>;
 }) {
   const { ask } = usePopup();
   const [noDapil, setNoDapil] = useState(false);
   const [bulkDapil, setBulkDapil] = useState('');
+  const [bulkJalur, setBulkJalur] = useState('');
   const [level, setLevel] = useState('');
   const [kode, setKode] = useState('');
   const [q, setQ] = useState('');
@@ -492,6 +520,25 @@ function UsulanTab({
           >
             Terapkan dapil
           </button>
+          <select value={bulkJalur} onChange={(e) => setBulkJalur(e.target.value)} aria-label="Jalur untuk yang terpilih">
+            <option value="">— pilih jalur —</option>
+            {SALURAN.map((j) => (
+              <option key={j} value={j}>
+                {j}
+              </option>
+            ))}
+          </select>
+          <button
+            className="btn sm"
+            disabled={busy || !bulkJalur}
+            onClick={async () => {
+              await onSetSaluran([...sel], bulkJalur);
+              setBulkJalur('');
+              setSel(new Set());
+            }}
+          >
+            Terapkan jalur
+          </button>
         </div>
       )}
       <datalist id="dapil-opts">
@@ -534,7 +581,7 @@ function UsulanTab({
             </thead>
             <tbody>
               {shown.map((s) => (
-                <Row key={s.id} s={s} g={gmap.get(s.kodeGrup)} checked={sel.has(s.id)} onCheck={(v) => { const n = new Set(sel); v ? n.add(s.id) : n.delete(s.id); setSel(n); }} busy={busy} onDownload={onDownload} onSetDapil={onSetDapil} />
+                <Row key={s.id} s={s} g={gmap.get(s.kodeGrup)} checked={sel.has(s.id)} onCheck={(v) => { const n = new Set(sel); v ? n.add(s.id) : n.delete(s.id); setSel(n); }} busy={busy} onDownload={onDownload} onSetDapil={onSetDapil} onSetSaluran={onSetSaluran} />
               ))}
             </tbody>
           </table>
@@ -551,7 +598,7 @@ function UsulanTab({
   );
 }
 
-function Row({ s, g, checked, onCheck, busy, onDownload, onSetDapil }: { s: Submission; g?: Group; checked: boolean; onCheck: (v: boolean) => void; busy: boolean; onDownload: (u: string) => void; onSetDapil: (ids: string[], dapil: string) => Promise<void> }) {
+function Row({ s, g, checked, onCheck, busy, onDownload, onSetDapil, onSetSaluran }: { s: Submission; g?: Group; checked: boolean; onCheck: (v: boolean) => void; busy: boolean; onDownload: (u: string) => void; onSetDapil: (ids: string[], dapil: string) => Promise<void>; onSetSaluran: (ids: string[], saluran: string) => Promise<void> }) {
   const [dv, setDv] = useState(s.dapil);
   useEffect(() => setDv(s.dapil), [s.dapil]);
   const save = () => {
@@ -584,7 +631,15 @@ function Row({ s, g, checked, onCheck, busy, onDownload, onSetDapil }: { s: Subm
       <td>{asal || '—'}</td>
       <td>
         {s.namaPengusul}
-        <small>{s.hpPengusul}{s.saluran ? ` · Jalur ${s.saluran}` : ''}</small>
+        <small>{s.hpPengusul}</small>
+        <select className="dapil-in" value={s.saluran || ''} disabled={busy} onChange={(e) => onSetSaluran([s.id], e.target.value)} aria-label={`Jalur ${s.namaKandidat}`}>
+          <option value="">— jalur —</option>
+          {SALURAN.map((j) => (
+            <option key={j} value={j}>
+              Jalur {j}
+            </option>
+          ))}
+        </select>
         {s.juruInput ? <small>Juru input: {s.juruInput}</small> : null}
       </td>
       <td className="act">
@@ -597,6 +652,43 @@ function Row({ s, g, checked, onCheck, busy, onDownload, onSetDapil }: { s: Subm
 }
 
 // ───────────────────────── Atur Dapil ─────────────────────────
+
+function JalurTab({ data, busy, onSave }: { data: AppData; busy: boolean; onSave: (list: string[]) => Promise<void> }) {
+  const saved = data.settings.saluranAktif || [...SALURAN];
+  const [sel, setSel] = useState<string[]>(saved);
+  const dirty = SALURAN.some((j) => sel.includes(j) !== saved.includes(j));
+  const pakai = useMemo(() => {
+    const m = new Map<string, number>();
+    data.submissions.forEach((s) => s.saluran && m.set(s.saluran, (m.get(s.saluran) || 0) + 1));
+    return m;
+  }, [data.submissions]);
+  return (
+    <div className="card">
+      <h2>Atur jalur aktif</h2>
+      <p className="sub">
+        Hanya jalur yang dicentang tampil di pilihan formulir pengusul ({sel.length} aktif). Usulan yang sudah masuk tidak berubah; jalur tiap usulan bisa dikoreksi di tab Usulan.
+      </p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+        <button className="btn ghost sm" onClick={() => setSel([...SALURAN])}>
+          Aktifkan semua
+        </button>
+      </div>
+      {SALURAN.map((j) => (
+        <label key={j} className="radio" style={{ display: 'flex', gap: 8, padding: '6px 0', cursor: 'pointer' }}>
+          <input type="checkbox" checked={sel.includes(j)} onChange={(e) => setSel(e.target.checked ? [...sel, j] : sel.filter((x) => x !== j))} />
+          <span>
+            {j} {pakai.get(j) ? <small style={{ color: 'var(--muted)' }}>· {pakai.get(j)} usulan</small> : null}
+          </span>
+        </label>
+      ))}
+      <div style={{ marginTop: 12 }}>
+        <button className="btn sm" disabled={busy || !dirty || !sel.length} onClick={() => onSave(sel)}>
+          Simpan
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function KolomTab({ data, busy, onSave }: { data: AppData; busy: boolean; onSave: (m: Record<string, boolean>) => Promise<void> }) {
   const [req, setReq] = useState<Record<string, boolean>>(() => ({ ...defaultRequiredMap(), ...(data.settings.required || {}) }));
@@ -1053,6 +1145,8 @@ const AKSI: Record<string, string> = {
   'grup.nonaktif': 'Grup dinonaktifkan',
   'pengaturan.level': 'Buka/tutup tingkat',
   'pengaturan.dapil': 'Daftar dapil diubah',
+  'pengaturan.jalur': 'Jalur aktif diubah',
+  'usulan.jalur': 'Jalur usulan diatur',
   'pengaturan.kolom': 'Kolom wajib diubah',
   'pengaturan.baj': 'Isian BAJ-1 diubah',
   'pengaturan.pesan': 'Pesan ditutup diubah',

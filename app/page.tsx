@@ -42,6 +42,7 @@ const blankKandidat = {
 
 export default function Page() {
   const [levels, setLevels] = useState<LevelState[] | null>(null);
+  const [jalurAktif, setJalurAktif] = useState<string[]>([...SALURAN]);
   const [closedMsg, setClosedMsg] = useState('');
   const [loadErr, setLoadErr] = useState('');
   const [level, setLevel] = useState<LevelKey | ''>('');
@@ -93,6 +94,7 @@ export default function Page() {
         if (!j.ok) throw new Error(j.error || 'Gagal memuat.');
         setLevels(j.levels);
         setClosedMsg(j.closedMessage || '');
+        if (Array.isArray(j.saluran) && j.saluran.length) setJalurAktif(j.saluran);
         if (j.required) setRequired({ ...defaultRequiredMap(), ...j.required });
         const firstOpen = (j.levels as LevelState[]).find((l) => l.open);
         if (firstOpen) setLevel(firstOpen.key);
@@ -117,6 +119,11 @@ export default function Page() {
   const cur = levels?.find((l) => l.key === level);
   const dapilList = cur?.dapil || [];
   const levelMeta = LEVELS.find((l) => l.key === level);
+
+  // jalur bawaan yang sudah tidak aktif dikosongkan supaya pengusul memilih jalur yang aktif
+  useEffect(() => {
+    if (!editing && pengusul.saluran && !jalurAktif.includes(pengusul.saluran)) setPengusul((s) => ({ ...s, saluran: '' }));
+  }, [jalurAktif, pengusul.saluran, editing]);
 
   /** Isian awal otomatis: jalur = UPA (atau jalur bawaan grup), nama pengusul = kode grup. Data perangkat yang sama dipakai bila grupnya sama. */
   function applyDefaults(kode: string, saluranGrup: string) {
@@ -312,7 +319,7 @@ export default function Page() {
           <label htmlFor={id}>{lab(f)}</label>
           <select id={id} value={pengusul.saluran} onChange={(e) => setPengusul((s) => ({ ...s, saluran: e.target.value }))}>
             <option value="">— pilih jalur —</option>
-            {SALURAN.map((x) => (
+            {(editing && pengusul.saluran && !jalurAktif.includes(pengusul.saluran) ? [pengusul.saluran, ...jalurAktif] : jalurAktif).map((x) => (
               <option key={x} value={x}>
                 {x}
               </option>

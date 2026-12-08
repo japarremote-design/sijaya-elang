@@ -73,6 +73,12 @@ function normalize(raw: any): AppData {
         tempat: String(raw?.settings?.baj?.tempat ?? ''),
         tanggal: String(raw?.settings?.baj?.tanggal ?? ''),
       },
+      saluranAktif: (() => {
+        const v = raw?.settings?.saluranAktif;
+        if (!Array.isArray(v)) return [...SALURAN];
+        const ok = SALURAN.filter((j) => v.includes(j));
+        return ok.length ? ok : [...SALURAN];
+      })(),
       requiredSet: raw?.settings?.requiredSet === true,
       required: raw?.settings?.requiredSet === true ? { ...base.settings.required, ...cleanRequired(raw?.settings?.required) } : { ...base.settings.required },
       dapil: {

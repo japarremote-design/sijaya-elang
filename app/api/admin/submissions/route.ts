@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { mutateData } from '@/lib/store';
 import { json, fail, guard, clean } from '@/lib/util';
 import { catat } from '@/lib/log';
+import { SALURAN } from '@/lib/constants';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -67,6 +68,29 @@ export async function PATCH(req: NextRequest) {
       return json({ ok: true, restored: n });
     } catch (e: any) {
       return fail(e?.message || 'Gagal memulihkan.', 500);
+    }
+  }
+  if (typeof b?.saluran === 'string') {
+    const sal = b.saluran.trim();
+    if (sal && !(SALURAN as readonly string[]).includes(sal)) return fail('Jalur tidak dikenal.');
+    try {
+      const n = await mutateData(`jalur: ${ids.length} usulan`, (d) => {
+        const set = new Set(ids);
+        let c = 0;
+        for (const s of d.submissions) {
+          if (set.has(s.id) && !s.deletedAt) {
+            const old = s.saluran;
+            s.saluran = sal;
+            if (ids.length <= 20) catat(d, 'admin', 'usulan.jalur', nm(s), `${old || '(kosong)'} → ${sal || '(kosong)'}`);
+            c++;
+          }
+        }
+        if (ids.length > 20) catat(d, 'admin', 'usulan.jalur', `${c} usulan`, `jalur → ${sal || '(kosong)'}`);
+        return c;
+      });
+      return json({ ok: true, updated: n });
+    } catch (e: any) {
+      return fail(e?.message || 'Gagal menyimpan jalur.', 500);
     }
   }
   const dapil = clean(b?.dapil, 80);

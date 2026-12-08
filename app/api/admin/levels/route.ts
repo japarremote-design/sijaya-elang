@@ -4,7 +4,7 @@ import { json, fail, guard, clean } from '@/lib/util';
 import { LEVELS, LevelKey } from '@/lib/constants';
 import { FIELDS } from '@/lib/fields';
 import { catat } from '@/lib/log';
-import { levelLabel } from '@/lib/constants';
+import { levelLabel, SALURAN } from '@/lib/constants';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,6 +29,12 @@ export async function POST(req: NextRequest) {
         const tg = t(b.baj.tanggal, 10);
         d.settings.baj = { kabkota: t(b.baj.kabkota, 80), provinsi: t(b.baj.provinsi, 80), tempat: t(b.baj.tempat, 80), tanggal: /^\d{4}-\d{2}-\d{2}$/.test(tg) ? tg : '' };
         catat(d, 'admin', 'pengaturan.baj', 'Isian BAJ-1', `${d.settings.baj.kabkota || '-'}, ${d.settings.baj.tempat || '-'}, ${d.settings.baj.tanggal || '-'}`);
+      }
+      if (Array.isArray(b.saluranAktif)) {
+        const list = SALURAN.filter((j) => b.saluranAktif.includes(j));
+        if (!list.length) throw new Error('Pilih minimal satu jalur.');
+        d.settings.saluranAktif = list;
+        catat(d, 'admin', 'pengaturan.jalur', 'Jalur aktif', `${list.length} dari ${SALURAN.length} jalur`);
       }
       if (b.requiredMap && typeof b.requiredMap === 'object') {
         for (const f of FIELDS) if (typeof b.requiredMap[f.key] === 'boolean') d.settings.required[f.key] = b.requiredMap[f.key];

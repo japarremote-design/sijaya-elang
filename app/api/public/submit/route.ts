@@ -31,6 +31,7 @@ export async function POST(req: NextRequest) {
       const parsed = parseSubmission(b, requiredFor(d, b?.level));
       if ('error' in parsed) throw new Error('__INVALID__' + parsed.error);
       const level = parsed.value.level;
+      if (parsed.value.saluran && !d.settings.saluranAktif.includes(parsed.value.saluran)) throw new Error('__INVALID__Jalur ini tidak aktif. Pilih jalur lain.');
       const sub: Submission = { id, createdAt, kodeGrup, ...parsed.value };
       if (!d.settings.levels[level].open) throw new Error('__CLOSED__');
       const g = d.groups.find((x) => x.kode === kodeGrup);

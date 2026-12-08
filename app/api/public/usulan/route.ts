@@ -48,6 +48,7 @@ export async function PATCH(req: NextRequest) {
       const list = d.settings.dapil?.[s.level] || [];
       if (parsed.value.dapil && list.length && !list.includes(parsed.value.dapil) && parsed.value.dapil !== s.dapil) throw new Error('__DAPIL__');
       // tingkat tidak boleh diubah; kode grup dan waktu kirim tetap
+      if (parsed.value.saluran && parsed.value.saluran !== s.saluran && !d.settings.saluranAktif.includes(parsed.value.saluran)) throw new Error('__INVALID__Jalur ini tidak aktif. Pilih jalur lain.');
       const before = JSON.parse(JSON.stringify(s));
       Object.assign(s, parsed.value, { level: s.level, updatedAt: new Date().toISOString() });
       catat(d, `grup:${kode}`, 'usulan.ubah', s.namaKandidat || '(tanpa nama)', kolomBerubah(before, s) || 'tanpa perubahan data');
