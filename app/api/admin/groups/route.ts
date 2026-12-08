@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import { mutateData } from '@/lib/store';
 import { parseGroupWorkbook } from '@/lib/groupsxlsx';
 import { json, fail, guard, normKode, clean } from '@/lib/util';
+import { VIEWER_KODE } from '@/lib/auth';
 import type { Group } from '@/lib/types';
 import { catat } from '@/lib/log';
 import { SALURAN } from '@/lib/constants';
@@ -32,6 +33,7 @@ export async function POST(req: NextRequest) {
   } catch (e: any) {
     return fail(e?.message || 'Berkas Excel tidak bisa dibaca.');
   }
+  if (parsed.groups.some((x) => x.kode === VIEWER_KODE)) return fail(`Kode ${VIEWER_KODE} dipakai untuk user khusus (hanya lihat). Ganti kode grup itu.`);
   if (!parsed.groups.length) {
     const why = parsed.skipped.slice(0, 3).map((x) => `baris ${x.row}: ${x.reason}`).join('; ');
     return fail(`Tidak ada kode grup yang valid di berkas ini.${why ? ' ' + why + '.' : ' Isi kode mulai baris 5 di sheet "Kode Grup".'}`);
@@ -150,6 +152,7 @@ export async function PUT(req: NextRequest) {
       bad.push(clean(line, 30));
       continue;
     }
+    if (kode === VIEWER_KODE) return fail(`Kode ${VIEWER_KODE} dipakai untuk user khusus (hanya lihat). Ganti kode grup itu.`);
     const nama = clean(parts[1] || '', 120);
     const salRaw = clean(parts[2] || '', 40);
     let saluran: string | undefined;

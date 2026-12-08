@@ -27,6 +27,7 @@ export default function AdminPage() {
   const [backend, setBackend] = useState('');
   const [sandi, setSandi] = useState<Record<string, string>>({});
   const [sandiAman, setSandiAman] = useState(false);
+  const [viewer, setViewer] = useState<{ kode: string; sandi: string } | null>(null);
   const [tab, setTab] = useState<Tab>('usulan');
   const { notify, ask } = usePopup();
   const [busy, setBusy] = useState(false);
@@ -46,6 +47,7 @@ export default function AdminPage() {
     setBackend(j.backend);
     setSandi(j.sandi || {});
     setSandiAman(!!j.sandiAman);
+    setViewer(j.viewer || null);
   }, [say]);
 
   useEffect(() => {
@@ -230,6 +232,7 @@ export default function AdminPage() {
               data={live!}
               sandi={sandi}
               sandiAman={sandiAman}
+              viewer={viewer}
               busy={busy}
               onDownload={download}
               onUpload={async (file, mode) => {
@@ -770,9 +773,11 @@ function GrupTab({
   onSaveList,
   sandi,
   sandiAman,
+  viewer,
 }: {
   sandi: Record<string, string>;
   sandiAman: boolean;
+  viewer: { kode: string; sandi: string } | null;
   data: AppData;
   busy: boolean;
   onDownload: (u: string) => void;
@@ -867,6 +872,20 @@ function GrupTab({
           </button>
         </div>
       </div>
+
+      {viewer && (
+        <div className="card" style={{ marginTop: 16 }}>
+          <h2>User khusus: {viewer.kode} (hanya lihat)</h2>
+          <p className="sub">Masuk lewat halaman login yang sama. Hanya bisa melihat status UPA (sudah/belum mengirim usulan) dan daftar usulan ringkas. Tidak bisa mengunduh, mencetak, atau mengubah data. NIK, HP, dan alamat tidak ditampilkan.</p>
+          <div className="toolbar" style={{ marginBottom: 0 }}>
+            <span>User: <code>{viewer.kode}</code></span>
+            <span>Sandi: <code>{showSandi ? viewer.sandi : '••••••'}</code></span>
+            <button type="button" className="btn ghost sm" onClick={() => copy(viewer.sandi, '__viewer')}>
+              {copied === '__viewer' ? 'Tersalin' : 'Salin sandi'}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="tablewrap" style={{ marginTop: 16 }}>
         {!data.groups.length ? (
@@ -1156,6 +1175,7 @@ const AKSI: Record<string, string> = {
   'pengaturan.baj': 'Isian BAJ-1 diubah',
   'pengaturan.pesan': 'Pesan ditutup diubah',
   'admin.masuk': 'Admin masuk',
+  'lihat.masuk': 'BKAP (hanya lihat) masuk',
 };
 
 function RiwayatTab({ log }: { log: LogEntry[] }) {

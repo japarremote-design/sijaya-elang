@@ -76,3 +76,9 @@ Satu kali, sistem membuat satu user untuk tiap jalur (mis. `UPA`, `DPC`, `ORGANI
 ## Sampah dan riwayat aktivitas
 
 Menghapus usulan atau kode grup hanya memindahkannya ke tab **Sampah** (soft delete): tidak ikut Rekap, FJ-1, BAJ-1, tidak tampil bagi pengusul, dan grup yang dibuang tidak bisa masuk. Semuanya bisa dipulihkan. Tab **Riwayat** mencatat perubahan data (usulan baru/diubah/dibuang/dipulihkan, dapil, kode grup, pengaturan, masuknya admin) sampai 1500 catatan terakhir. Unduhan dokumen dan masuknya pengusul tidak dicatat supaya tidak membebani penyimpanan.
+
+## User khusus BKAP (hanya lihat)
+
+User **BKAP** masuk lewat halaman login yang sama dengan pengusul. Sandinya dibuat dengan cara yang sama seperti sandi grup (dari `GROUP_SECRET`) dan tampil di admin, tab **Kode Grup**. Kode `BKAP` tidak bisa dipakai sebagai kode grup.
+
+BKAP hanya melihat halaman pantau: status tiap grup (sudah atau belum mengirim usulan, bisa disaring per jalur, bawaan UPA) dan daftar usulan ringkas (nama kandidat, tingkat, dapil, jalur, grup). NIK, HP, dan alamat tidak ditampilkan. Tidak ada tombol unduh, ubah, atau hapus; semua API unduh dan admin menolak sesi BKAP; pencetakan halaman diblokir (halaman kosong saat dicetak). Tangkapan layar tidak bisa dicegah. Masuknya BKAP tercatat di Riwayat. Mengganti `GROUP_SECRET` mengganti sandi BKAP.

@@ -183,3 +183,10 @@ details.sec > summary small { font-weight: 600; color: var(--muted); }
 @keyframes popbounce { 0% { transform: scale(.4) } 60% { transform: scale(1.15) } 100% { transform: scale(1) } }
 @keyframes popshake { 0%, 100% { transform: translateX(0) } 25% { transform: translateX(-6px) } 75% { transform: translateX(6px) } }
 @media (prefers-reduced-motion: reduce) { .pop, .pop-back, .pop-ico { animation: none !important; } }
+
+/* ───── user hanya-lihat (BKAP): halaman tidak bisa dicetak ───── */
+@media print {
+  body.viewer-only > * { display: none !important; }
+  body.viewer-only::before { content: 'Halaman ini tidak dapat dicetak.'; display: block; padding: 40px; font: 700 18px sans-serif; }
+}
+.wrap.pantau-wrap { max-width: 1100px; }

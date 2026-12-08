@@ -83,3 +83,23 @@ export function groupFromReq(req: NextRequest): string | null {
     return null;
   }
 }
+
+// ───── User khusus "hanya lihat" (BKAP) ─────
+// Masuk lewat halaman login yang sama; hanya bisa membuka halaman pantau, tanpa unduh/cetak/ubah.
+export const VIEWER_KODE = 'BKAP';
+export const VIEW_COOKIE = 'sj_view';
+
+export function makeViewToken() {
+  const exp = String(Date.now() + TTL_MS);
+  return `${exp}.${sign(`view:${exp}`)}`;
+}
+
+export function isViewer(req: NextRequest) {
+  const v = req.cookies.get(VIEW_COOKIE)?.value;
+  if (!v) return false;
+  const [exp, sig] = v.split('.');
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  const good = sign(`view:${exp}`);
+  if (good.length !== sig.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(good), Buffer.from(sig));
+}

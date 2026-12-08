@@ -15,6 +15,7 @@ import {
 } from '@/lib/constants';
 import { KECAMATAN_JATIM } from '@/lib/kecamatan';
 import { usePopup } from '@/components/Popup';
+import Pantau from '@/components/Pantau';
 import { FIELDS, SECTIONS, RIWAYAT_MAX, defaultRequiredMap, type FieldDef } from '@/lib/fields';
 import type { Submission } from '@/lib/types';
 
@@ -48,7 +49,7 @@ export default function Page() {
   const [level, setLevel] = useState<LevelKey | ''>('');
 
   const [pengusul, setPengusul] = useState({ juruInput: '', saluran: '', namaPengusul: '', hpPengusul: '' });
-  const [me, setMe] = useState<{ kode: string; nama: string; saluran: string } | null | undefined>(undefined); // undefined = memeriksa sesi
+  const [me, setMe] = useState<{ kode: string; nama: string; saluran: string; viewer?: boolean } | null | undefined>(undefined); // undefined = memeriksa sesi
   const [lg, setLg] = useState({ kode: '', sandi: '' });
   const [showPw, setShowPw] = useState(false);
   const { notify } = usePopup();
@@ -110,8 +111,8 @@ export default function Page() {
     fetch('/api/public/me', { cache: 'no-store' })
       .then((r) => r.json())
       .then((j) => {
-        setMe(j.ok ? { kode: j.kode, nama: j.nama, saluran: j.saluran || '' } : null);
-        if (j.ok) applyDefaults(j.kode, j.saluran || '');
+        setMe(j.ok ? { kode: j.kode, nama: j.nama, saluran: j.saluran || '', viewer: !!j.viewer } : null);
+        if (j.ok && !j.viewer) applyDefaults(j.kode, j.saluran || '');
       })
       .catch(() => setMe(null));
   }, []);
@@ -154,10 +155,10 @@ export default function Page() {
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || 'Gagal masuk.');
-      setMe({ kode: j.kode, nama: j.nama, saluran: j.saluran || '' });
-      applyDefaults(j.kode, j.saluran || '');
+      setMe({ kode: j.kode, nama: j.nama, saluran: j.saluran || '', viewer: !!j.viewer });
+      if (!j.viewer) applyDefaults(j.kode, j.saluran || '');
       setLg((x) => ({ ...x, sandi: '' }));
-      try {
+      if (!j.viewer) try {
         const raw = localStorage.getItem(LS);
         const old = raw ? JSON.parse(raw) : {};
         localStorage.setItem(LS, JSON.stringify({ ...old, kodeGrup: j.kode }));
@@ -478,7 +479,7 @@ export default function Page() {
   const allClosed = levels && levels.every((l) => !l.open);
 
   return (
-    <div className="wrap">
+    <div className={`wrap${me?.viewer ? ' pantau-wrap' : ''}`}>
       <div ref={top} />
       <header className="brand">
         <Logo />
@@ -524,7 +525,16 @@ export default function Page() {
         </div>
       )}
 
-      {me && (
+      {me?.viewer && (
+        <Pantau
+          onExpired={() => {
+            setMe(null);
+            setLgErr('Sesi habis. Silakan masuk lagi.');
+          }}
+        />
+      )}
+
+      {me && !me.viewer && (
         <div className="tabs" role="tablist">
           <button type="button" className={`tab ${view === 'form' ? 'on' : ''}`} onClick={() => setView('form')}>
             {editing ? 'Ubah usulan' : 'Isi usulan'}
@@ -542,7 +552,7 @@ export default function Page() {
         </div>
       )}
 
-      {me && view === 'list' && (
+      {me && !me.viewer && view === 'list' && (
         <div className="card">
           <h2>Usulan saya</h2>
           <p className="sub">Usulan yang sudah dikirim oleh grup ini. Tekan <b>Ubah</b> untuk memperbaiki data.</p>
@@ -571,7 +581,7 @@ export default function Page() {
         </div>
       )}
 
-      {me && view === 'form' && (
+      {me && !me.viewer && view === 'form' && (
       <div className="card">
         <h2>{editing ? 'Ubah usulan' : 'Usulan Bakal Calon Anggota Dewan'}</h2>
         <p className="sub">{APP_LONG}. Isi data usulan di bawah ini.</p>
@@ -605,7 +615,7 @@ export default function Page() {
       </div>
       )}
 
-      {me && view === 'form' && levels && cur?.open && (
+      {me && !me.viewer && view === 'form' && levels && cur?.open && (
         <form className="card" onSubmit={submit} noValidate>
 
           {SECTIONS.map((sec, si) => {
@@ -641,7 +651,7 @@ export default function Page() {
         </form>
       )}
 
-      {levels && level && cur && !cur.open && !allClosed && (
+      {me && !me.viewer && levels && level && cur && !cur.open && !allClosed && (
         <div className="card">
           <div className="alert info" style={{ margin: 0 }}>
             {closedMsg}
