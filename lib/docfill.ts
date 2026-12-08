@@ -278,6 +278,10 @@ export async function buildBAJ1(subs: Submission[], g: Group | undefined, opt: B
     let s: string = t.textContent || '';
     const orig = s;
 
+    // DPD = Dewan Pengurus Daerah
+    if (s.includes('Dewan Pimpinan Daerah')) s = s.split('Dewan Pimpinan Daerah').join('Dewan Pengurus Daerah');
+    if (s.includes('DEWAN PIMPINAN DAERAH')) s = s.split('DEWAN PIMPINAN DAERAH').join('DEWAN PENGURUS DAERAH');
+
     // judul/sub-judul/isi: ganti jenis dewan
     if (s.includes('DPRD Kabupaten/Kota')) s = s.split('DPRD Kabupaten/Kota').join(lvlName);
 
@@ -298,7 +302,7 @@ export async function buildBAJ1(subs: Submission[], g: Group | undefined, opt: B
       }
     }
 
-    if (s.startsWith('DEWAN PIMPINAN DAERAH PKS') && /\.{3,}/.test(s) && kabkota) {
+    if (s.startsWith('DEWAN PENGURUS DAERAH PKS') && /\.{3,}/.test(s) && kabkota) {
       s = s.replace(/\.{3,}/, kabkota.toUpperCase());
     }
 

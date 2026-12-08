@@ -936,7 +936,9 @@ function GrupTab({
 function EksporTab({ data, busy, onDownload, onSaveBaj }: { data: AppData; busy: boolean; onDownload: (u: string) => void; onSaveBaj: (b: { kabkota: string; provinsi: string; tempat: string; tanggal: string }) => Promise<void> }) {
   const saved = data.settings.baj || { kabkota: '', provinsi: 'Jawa Timur', tempat: '', tanggal: '' };
   const [kode, setKode] = useState('*');
-  const [level, setLevel] = useState<LevelKey>('dprd_kab');
+  const perLevel = useMemo(() => Object.fromEntries(LEVELS.map((l) => [l.key, data.submissions.filter((s) => s.level === l.key).length])) as Record<string, number>, [data.submissions]);
+  // tingkat awal = DPRD Kab/Kota bila ada usulannya, selain itu tingkat yang paling banyak usulannya
+  const [level, setLevel] = useState<LevelKey>(() => (perLevel.dprd_kab ? 'dprd_kab' : (LEVELS.map((l) => l.key).sort((a, b) => (perLevel[b] || 0) - (perLevel[a] || 0))[0] as LevelKey)));
   const [baj, setBaj] = useState(saved);
   const [rLevel, setRLevel] = useState('');
   const dirty = (['kabkota', 'provinsi', 'tempat', 'tanggal'] as const).some((k) => baj[k] !== saved[k]);
@@ -983,19 +985,20 @@ function EksporTab({ data, busy, onDownload, onSaveBaj }: { data: AppData; busy:
             <select value={level} onChange={(e) => setLevel(e.target.value as LevelKey)}>
               {LEVELS.map((l) => (
                 <option key={l.key} value={l.key}>
-                  {l.label}
+                  {l.label} ({perLevel[l.key] || 0} usulan)
                 </option>
               ))}
             </select>
           </div>
         </div>
+        {n === 0 && <p className="hint" style={{ color: '#b42318' }}>Belum ada usulan pada tingkat/grup ini, jadi tabel BAJ-1 akan kosong. Ganti pilihan Tingkat atau Usulan dari.</p>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn ghost" disabled={busy || !dirty} onClick={() => onSaveBaj(baj)}>
             Simpan isian
           </button>
           <button
             className="btn"
-            disabled={busy}
+            disabled={busy || n === 0}
             onClick={async () => {
               if (dirty) await onSaveBaj(baj);
               onDownload(`/api/admin/export/baj1?${new URLSearchParams({ kode, level })}`);

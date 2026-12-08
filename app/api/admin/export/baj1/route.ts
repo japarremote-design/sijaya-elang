@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
     const grp = kode ? d.groups.find((x) => x.kode === kode) : undefined;
     if (kode && !grp) return fail('Kode grup tidak ditemukan.', 404);
     const subs = d.submissions.filter((s) => !s.deletedAt && (!kode || s.kodeGrup === kode) && s.level === level);
+    if (!subs.length) return fail('Tidak ada usulan pada tingkat/grup yang dipilih, jadi tabel BAJ-1 akan kosong. Ganti pilihan Tingkat atau Usulan dari.', 404);
     const st = d.settings.baj || { kabkota: '', provinsi: 'Jawa Timur', tempat: '', tanggal: '' };
     // nilai dari pengaturan admin; parameter URL (bila ada) menimpa
     const pick = (k: 'kabkota' | 'provinsi' | 'tempat' | 'tanggal', n: number) => (q.has(k) ? clean(q.get(k) || '', n) : st[k]);
