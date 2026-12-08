@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { FJ1_B64, BAJ1_B64 } from './templates';
-import { LEVELS } from './constants';
+import { LEVELS, levelShort } from './constants';
 import type { Group, Submission } from './types';
 import { BULAN, HARI, fmtTanggal } from './util';
 import { DOK, parseRiwayat } from './fields';
@@ -253,8 +253,11 @@ export interface BajOptions {
 
 export async function buildBAJ1(subs: Submission[], g: Group | undefined, opt: BajOptions): Promise<Buffer> {
   const { zip, doc } = await loadDocx(BAJ1_B64);
+  const semuaTingkat = opt.levelKey === '*';
   const lvl = LEVELS.find((l) => l.key === opt.levelKey);
-  const lvlName = lvl ? lvl.fjLabel : 'DPRD Kabupaten/Kota';
+  // semua tingkat: sebut tingkat yang benar-benar ada di daftar, mis. "DPR RI dan DPRD Kabupaten/Kota"
+  const ada = LEVELS.filter((l) => subs.some((s) => s.level === l.key)).map((l) => l.fjLabel);
+  const lvlName = semuaTingkat ? (ada.length > 1 ? `${ada.slice(0, -1).join(', ')} dan ${ada[ada.length - 1]}` : ada[0] || 'DPRD Kabupaten/Kota') : lvl ? lvl.fjLabel : 'DPRD Kabupaten/Kota';
   const kabkota = opt.kabkota || g?.kabkota || '';
   const provinsi = opt.provinsi || g?.provinsi || 'Jawa Timur';
   const dapilSet = new Set(subs.map((s) => s.dapil.trim()).filter(Boolean));
@@ -319,7 +322,7 @@ export async function buildBAJ1(subs: Submission[], g: Group | undefined, opt: B
   setRingkasan(doc, 'Jumlah BCAD yang diusulkan', subs.length ? String(subs.length) : '', 20);
 
   // B. Daftar BCAD
-  fillDaftar(doc, subs, g);
+  fillDaftar(doc, subs, g, semuaTingkat);
 
   return saveDocx(zip, doc);
 }
@@ -333,7 +336,7 @@ function setRingkasan(doc: El, label: string, value: string, sz: number) {
   setCellText(doc, val, value, sz);
 }
 
-function fillDaftar(doc: El, subs: Submission[], g?: Group) {
+function fillDaftar(doc: El, subs: Submission[], g?: Group, tampilTingkat = false) {
   // cari tabel yang header-nya "Nama lengkap BCAD"
   const tbls: El[] = desc(doc, 'tbl');
   const tbl = tbls.find((t) => textOfNode(t).includes('Nama lengkap BCAD'));
@@ -351,7 +354,8 @@ function fillDaftar(doc: El, subs: Submission[], g?: Group) {
   }
   void header;
 
-  const sorted = [...subs].sort((a, b) => a.dapil.localeCompare(b.dapil, 'id') || a.namaKandidat.localeCompare(b.namaKandidat, 'id'));
+  const urut = (k: string) => LEVELS.findIndex((l) => l.key === k);
+  const sorted = [...subs].sort((a, b) => (tampilTingkat ? urut(a.level) - urut(b.level) : 0) || a.dapil.localeCompare(b.dapil, 'id') || a.namaKandidat.localeCompare(b.namaKandidat, 'id'));
   dataRows.forEach((row, i) => {
     const cells = kids(row, 'tc');
     const s = sorted[i];
@@ -367,7 +371,7 @@ function fillDaftar(doc: El, subs: Submission[], g?: Group) {
       cellP(cells[1], s.namaKandidat);
       cellP(cells[2], s.dapil);
       cellP(cells[3], s.saluran || g?.saluran || '');
-      const ket = [s.kecamatanAsal && `Kec. ${s.kecamatanAsal}`, s.kabKotaAsal].filter(Boolean).join(', ');
+      const ket = [tampilTingkat && levelShort(s.level), s.kecamatanAsal && `Kec. ${s.kecamatanAsal}`, s.kabKotaAsal].filter(Boolean).join(', ');
       cellP(cells[4], ket);
     } else {
       for (let k = 1; k < cells.length; k++) cellP(cells[k], '');

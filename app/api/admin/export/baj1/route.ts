@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { readData } from '@/lib/store';
 import { buildBAJ1 } from '@/lib/docfill';
+import { LEVELS } from '@/lib/constants';
 import { fail, guard, normKode, clean, attach, fileSafe } from '@/lib/util';
 
 export const runtime = 'nodejs';
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-// ?kode=...&level=...&tempat=...&tanggal=yyyy-mm-dd
+// ?kode=... (* = semua grup)&level=... (* = semua tingkat)&tempat=...&tanggal=yyyy-mm-dd
 export async function GET(req: NextRequest) {
   const g = guard(req);
   if (g) return g;
@@ -16,12 +17,13 @@ export async function GET(req: NextRequest) {
   const kodeRaw = q.get('kode') || '';
   const semua = !kodeRaw || kodeRaw === '*';
   const kode = semua ? '' : normKode(kodeRaw);
-  const level = q.get('level') || 'dprd_kab';
+  const levelRaw = q.get('level') || '*';
+  const level = LEVELS.some((l) => l.key === levelRaw) ? levelRaw : '*'; // '*' = semua tingkat
   try {
     const d = await readData({ fresh: true });
     const grp = kode ? d.groups.find((x) => x.kode === kode) : undefined;
     if (kode && !grp) return fail('Kode grup tidak ditemukan.', 404);
-    const subs = d.submissions.filter((s) => !s.deletedAt && (!kode || s.kodeGrup === kode) && s.level === level);
+    const subs = d.submissions.filter((s) => !s.deletedAt && (!kode || s.kodeGrup === kode) && (level === '*' || s.level === level));
     if (!subs.length) return fail('Tidak ada usulan pada tingkat/grup yang dipilih, jadi tabel BAJ-1 akan kosong. Ganti pilihan Tingkat atau Usulan dari.', 404);
     const st = d.settings.baj || { kabkota: '', provinsi: 'Jawa Timur', tempat: '', tanggal: '' };
     // nilai dari pengaturan admin; parameter URL (bila ada) menimpa

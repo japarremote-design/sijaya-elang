@@ -938,12 +938,12 @@ function EksporTab({ data, busy, onDownload, onSaveBaj }: { data: AppData; busy:
   const [kode, setKode] = useState('*');
   const perLevel = useMemo(() => Object.fromEntries(LEVELS.map((l) => [l.key, data.submissions.filter((s) => s.level === l.key).length])) as Record<string, number>, [data.submissions]);
   // tingkat awal = DPRD Kab/Kota bila ada usulannya, selain itu tingkat yang paling banyak usulannya
-  const [level, setLevel] = useState<LevelKey>(() => (perLevel.dprd_kab ? 'dprd_kab' : (LEVELS.map((l) => l.key).sort((a, b) => (perLevel[b] || 0) - (perLevel[a] || 0))[0] as LevelKey)));
+  const [level, setLevel] = useState<string>('*'); // '*' = semua tingkat
   const [baj, setBaj] = useState(saved);
   const [rLevel, setRLevel] = useState('');
   const dirty = (['kabkota', 'provinsi', 'tempat', 'tanggal'] as const).some((k) => baj[k] !== saved[k]);
 
-  const n = useMemo(() => data.submissions.filter((s) => (kode === '*' || s.kodeGrup === kode) && s.level === level).length, [data.submissions, kode, level]);
+  const n = useMemo(() => data.submissions.filter((s) => (kode === '*' || s.kodeGrup === kode) && (level === '*' || s.level === level)).length, [data.submissions, kode, level]);
 
   return (
     <>
@@ -982,7 +982,8 @@ function EksporTab({ data, busy, onDownload, onSaveBaj }: { data: AppData; busy:
           </div>
           <div className="field">
             <label>Tingkat</label>
-            <select value={level} onChange={(e) => setLevel(e.target.value as LevelKey)}>
+            <select value={level} onChange={(e) => setLevel(e.target.value)}>
+              <option value="*">Semua tingkat ({data.submissions.length} usulan)</option>
               {LEVELS.map((l) => (
                 <option key={l.key} value={l.key}>
                   {l.label} ({perLevel[l.key] || 0} usulan)
