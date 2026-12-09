@@ -67,6 +67,8 @@ export default function Page() {
   const top = useRef<HTMLDivElement>(null);
   const namaRef = useRef<HTMLInputElement>(null);
   const [round, setRound] = useState(0);
+  const [attempted, setAttempted] = useState(false); // sudah pernah menekan Kirim dengan kolom wajib kosong
+  useEffect(() => setAttempted(false), [round]);
   const [view, setView] = useState<'form' | 'list'>('form');
   const [mine, setMine] = useState<Submission[] | null>(null);
   const [mineErr, setMineErr] = useState('');
@@ -232,14 +234,23 @@ export default function Page() {
     e.preventDefault();
     setError('');
     if (!level) return setError('Pilih tingkat pemilihan dulu.');
-    for (const f of FIELDS) {
-      if (!required[f.key]) continue;
-      if (f.key === 'dapil' && !dapilList.length) continue;
-      if (f.key === 'alamatDomisili' && extra.domisili !== 'Berbeda (isi alamat)') continue;
-      if (!valueOf(f.key).trim()) {
-        setOpenSec((o) => ({ ...o, [f.section]: true }));
-        return setError(`${f.label} wajib diisi.`);
-      }
+    const miss = FIELDS.filter((f) => needs(f) && !valueOf(f.key).trim());
+    if (miss.length) {
+      setAttempted(true);
+      setOpenSec((o) => {
+        const n = { ...o };
+        for (const f of miss) n[f.section] = true;
+        return n;
+      });
+      const nama = miss.slice(0, 4).map((f) => f.label).join(', ');
+      setError(`${miss.length} kolom wajib belum diisi (ditandai merah): ${nama}${miss.length > 4 ? ', …' : ''}.`);
+      const first = miss[0].key;
+      setTimeout(() => {
+        const w = document.getElementById(`wrap-${first}`);
+        w?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        (w?.querySelector('input:not([type=radio]):not([type=checkbox]),select,textarea') as HTMLElement | null)?.focus({ preventScroll: true });
+      }, 120);
+      return;
     }
     setSending(true);
     try {
@@ -291,18 +302,32 @@ export default function Page() {
     return extra[key] || '';
   }
   const setX = (key: string, v: string) => setExtra((x) => ({ ...x, [key]: v }));
+  /** Kolom ini wajib untuk usulan yang sedang diisi? (dapil tanpa daftar dan alamat domisili tersembunyi tidak dihitung) */
+  const needs = (f: FieldDef) => {
+    if (!required[f.key]) return false;
+    if (f.key === 'dapil' && !dapilList.length) return false;
+    if (f.key === 'alamatDomisili' && extra.domisili !== 'Berbeda (isi alamat)') return false;
+    return true;
+  };
+  const isMissing = (key: string) => attempted && !valueOf(key).trim() && FIELDS.some((f) => f.key === key && needs(f));
+  const reqAll = FIELDS.filter(needs);
+  const reqKosong = reqAll.filter((f) => !valueOf(f.key).trim()).length;
   const lab = (f: FieldDef) => (
     <>
-      {f.label} {required[f.key] && <span className="req">*</span>}
+      {f.label}{' '}
+      {required[f.key] ? <span className="badge-req">WAJIB</span> : <span className="badge-opt">opsional</span>}
     </>
   );
 
   /** Satu kolom isian, sesuai jenisnya. */
   function renderField(f: FieldDef) {
     const id = `f-${f.key}`;
+    const miss = isMissing(f.key);
+    const fcls = `field${required[f.key] ? ' is-req' : ''}${miss ? ' missing' : ''}`;
     const L = (children: React.ReactNode) => (
-      <div className="field" key={f.key}>
+      <div className={fcls} id={`wrap-${f.key}`} key={f.key}>
         {children}
+        {miss && <div className="ferr">Wajib diisi</div>}
       </div>
     );
     const k = f.key;
@@ -352,9 +377,10 @@ export default function Page() {
     if (k === 'tanggalLahir')
       return (
         <div className="grid2" key={k}>
-          <div className="field">
+          <div className={fcls} id={`wrap-${k}`}>
             <label htmlFor="tl">{lab(f)}</label>
             <DateField key={`tl-${round}`} id="tl" value={kand.tanggalLahir} onChange={(v) => setKand((s) => ({ ...s, tanggalLahir: v }))} />
+            {miss && <div className="ferr">Isi tanggal lahir atau usia</div>}
           </div>
           <div className="field">
             <label htmlFor="us">atau Usia (tahun)</label>
@@ -620,13 +646,18 @@ export default function Page() {
 
           {SECTIONS.map((sec, si) => {
             const fs = FIELDS.filter((f) => f.section === sec);
-            const nReq = fs.filter((f) => required[f.key]).length;
+            const nReq = fs.filter(needs).length;
+            const nKosong = fs.filter((f) => needs(f) && !valueOf(f.key).trim()).length;
             const isOpen = openSec[sec] ?? (si < 3 || nReq > 0);
             return (
               <details key={sec} className="sec" open={isOpen} onToggle={(e) => setOpenSec((o) => ({ ...o, [sec]: (e.target as HTMLDetailsElement).open }))}>
                 <summary>
                   {sec === 'Profil kandidat' ? `Kandidat · ${cur.label}` : sec}
-                  {nReq > 0 && <small> · {nReq} wajib</small>}
+                  {nReq > 0 && (
+                    <small className={attempted && nKosong > 0 ? 'sec-bad' : ''}>
+                      {' '}· {nReq - nKosong}/{nReq} wajib terisi{attempted && nKosong > 0 ? ` · ${nKosong} belum diisi` : ''}
+                    </small>
+                  )}
                 </summary>
                 {fs.map((f) => renderField(f))}
               </details>
@@ -636,9 +667,13 @@ export default function Page() {
           <input className="hp" tabIndex={-1} autoComplete="off" aria-hidden="true" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} />
 
           <p className="hint" style={{ marginBottom: 14 }}>
-            Kolom bertanda <span className="req">*</span> wajib diisi. Kolom lain boleh dilengkapi menyusul lewat tab <b>Usulan saya</b>.
+            Kolom bertanda <span className="badge-req">WAJIB</span> harus diisi. Kolom <span className="badge-opt">opsional</span> boleh dilengkapi menyusul lewat tab <b>Usulan saya</b>.
           </p>
           <div className="stickybar">
+            <div className={`reqbar${reqKosong === 0 ? ' done' : ''}`} aria-live="polite">
+              <div className="reqbar-t">{reqKosong === 0 ? '✓ Semua kolom wajib sudah terisi' : `Kolom wajib terisi: ${reqAll.length - reqKosong} dari ${reqAll.length}`}</div>
+              <div className="reqbar-b"><span style={{ width: `${reqAll.length ? ((reqAll.length - reqKosong) / reqAll.length) * 100 : 100}%` }} /></div>
+            </div>
             <button className="btn block" type="submit" disabled={sending}>
               {sending ? 'Menyimpan…' : editing ? 'Simpan perubahan' : 'Kirim usulan'}
             </button>

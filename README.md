@@ -90,3 +90,7 @@ BKAP hanya melihat halaman pantau: status tiap grup (sudah atau belum mengirim u
 - **Grup nonaktif atau dibuang:** tidak bisa login, kirim, maupun melihat daftar usulannya.
 - **Sakelar BKAP:** admin bisa mematikan user BKAP (tab Kode Grup). Sesi BKAP yang sedang terbuka ikut ditolak. Admin diperingatkan bila `GROUP_SECRET` belum diisi.
 - **Tes otomatis:** jalankan server lokal dengan data kosong lalu `node scripts/audit-test.mjs` (57 pemeriksaan: akses tanpa login, lintas peran, IDOR, cookie palsu, Origin, kunci login, sakelar BKAP, header).
+
+## Tampilan kolom wajib
+
+Kolom wajib diberi label **WAJIB**, garis oranye di kiri, dan huruf tebal; kolom lain diberi label "opsional". Bar progres di atas tombol Kirim menunjukkan jumlah kolom wajib yang sudah terisi. Saat Kirim ditekan dengan kolom wajib kosong, semua kolom yang kosong disorot merah dengan tulisan "Wajib diisi", bagian formulirnya otomatis terbuka, halaman menggulir ke kolom pertama yang kosong, dan sorotan hilang begitu kolom diisi.
