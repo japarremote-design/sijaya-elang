@@ -1041,12 +1041,25 @@ function EksporTab({ data, busy, onDownload, onSaveBaj }: { data: AppData; busy:
             disabled={busy || n === 0}
             onClick={async () => {
               if (dirty) await onSaveBaj(baj);
+              onDownload(`/api/admin/export/paket?${new URLSearchParams({ kode, level })}`);
+            }}
+          >
+            Unduh paket lengkap (.zip) · {n} BCAD
+          </button>
+          <button
+            className="btn ghost"
+            disabled={busy || n === 0}
+            onClick={async () => {
+              if (dirty) await onSaveBaj(baj);
               onDownload(`/api/admin/export/baj1?${new URLSearchParams({ kode, level })}`);
             }}
           >
-            Unduh BAJ-1 (.docx) · {n} BCAD
+            Unduh BAJ-1 saja (.docx)
           </button>
         </div>
+        <p className="hint" style={{ marginTop: 10 }}>
+          Paket lengkap berisi Rekap (.xlsx), semua FJ-1 (.docx, di folder FJ-1), dan BAJ-1 (.docx), sesuai pilihan <b>Usulan dari</b> dan <b>Tingkat</b> di atas.
+        </p>
       </div>
 
       <div className="card">

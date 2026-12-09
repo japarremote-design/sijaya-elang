@@ -94,3 +94,7 @@ BKAP hanya melihat halaman pantau: status tiap grup (sudah atau belum mengirim u
 ## Tampilan kolom wajib
 
 Kolom wajib diberi label **WAJIB**, garis oranye di kiri, dan huruf tebal; kolom lain diberi label "opsional". Bar progres di atas tombol Kirim menunjukkan jumlah kolom wajib yang sudah terisi. Saat Kirim ditekan dengan kolom wajib kosong, semua kolom yang kosong disorot merah dengan tulisan "Wajib diisi", bagian formulirnya otomatis terbuka, halaman menggulir ke kolom pertama yang kosong, dan sorotan hilang begitu kolom diisi.
+
+## Paket lengkap (ZIP)
+
+Admin, tab **Ekspor Dokumen**, tombol **Unduh paket lengkap (.zip)**: satu ZIP berisi Rekap (.xlsx), semua FJ-1 (.docx, di folder `FJ-1`), dan BAJ-1 (.docx), sesuai pilihan **Usulan dari** dan **Tingkat**. Isian BAJ-1 (nama DPD, provinsi, tempat, tanggal) memakai pengaturan yang sama. Maksimal 150 usulan per paket. ZIP dialirkan (stream) supaya tidak kena batas respons 4,5 MB Vercel.
