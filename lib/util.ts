@@ -42,6 +42,9 @@ export function ageFromDob(iso: string, now = new Date()): number | null {
   const y = +m[1],
     mo = +m[2],
     d = +m[3];
+  // tanggal harus ada di kalender (tolak bulan 13, 30 Februari, dst.)
+  const cek = new Date(Date.UTC(y, mo - 1, d));
+  if (cek.getUTCFullYear() !== y || cek.getUTCMonth() !== mo - 1 || cek.getUTCDate() !== d) return null;
   let age = now.getFullYear() - y;
   if (now.getMonth() + 1 < mo || (now.getMonth() + 1 === mo && now.getDate() < d)) age--;
   return age;

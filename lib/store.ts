@@ -99,13 +99,19 @@ interface Snapshot {
   sha?: string; // hanya GitHub
 }
 
+/** Detail error GitHub hanya masuk log server; klien cukup menerima pesan umum. */
+function ghError(aksi: string, status: number, body: string) {
+  console.error(`[store] GitHub ${aksi} gagal (${status}): ${body.slice(0, 200)}`);
+  return new Error('Penyimpanan data sedang bermasalah. Coba lagi sebentar lagi.');
+}
+
 async function readGithub(): Promise<Snapshot> {
   const res = await fetch(`${ghUrl()}?ref=${encodeURIComponent(GH_BRANCH())}`, {
     headers: ghHeaders({ Accept: 'application/vnd.github+json' }),
     cache: 'no-store',
   });
   if (res.status === 404) return { data: normalize({}), sha: undefined };
-  if (!res.ok) throw new Error(`GitHub baca gagal (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) throw ghError('baca', res.status, await res.text());
   const j: any = await res.json();
   let text: string;
   if (j.content && j.encoding === 'base64') {
@@ -116,14 +122,15 @@ async function readGithub(): Promise<Snapshot> {
       headers: ghHeaders({ Accept: 'application/vnd.github.raw+json' }),
       cache: 'no-store',
     });
-    if (!raw.ok) throw new Error(`GitHub baca mentah gagal (${raw.status})`);
+    if (!raw.ok) throw ghError('baca mentah', raw.status, '');
     text = await raw.text();
   }
   let parsed: any = null;
   try {
     parsed = text.trim() ? JSON.parse(text) : null;
   } catch {
-    throw new Error('data.json di GitHub bukan JSON yang valid');
+    console.error('[store] data.json di GitHub bukan JSON yang valid');
+    throw new Error('Data tidak bisa dibaca saat ini. Hubungi admin.');
   }
   return { data: normalize(parsed), sha: j.sha };
 }
@@ -142,7 +149,7 @@ async function writeGithub(data: AppData, sha: string | undefined, message: stri
     cache: 'no-store',
   });
   if (res.status === 409 || res.status === 422) return { conflict: true as const };
-  if (!res.ok) throw new Error(`GitHub tulis gagal (${res.status}): ${(await res.text()).slice(0, 200)}`);
+  if (!res.ok) throw ghError('tulis', res.status, await res.text());
   return { conflict: false as const };
 }
 

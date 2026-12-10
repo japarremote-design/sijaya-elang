@@ -53,6 +53,15 @@ r = await call('POST', '/api/public/submit', { c: G1, body: sub('Setelah nonakti
 await call('PATCH', '/api/admin/groups', { c: A, body: { kode: 'UPA-01', aktif: true } });
 r = await call('GET', '/api/public/usulan', { c: G1 }); ok('grup aktif lagi: daftar usulan terbuka', r.s === 200);
 
+// AUDIT 10 DES: tanggal lahir harus ada di kalender
+for (const [n, t] of [['bulan 13', '1995-13-45'], ['31 Februari', '1990-02-31'], ['30 Februari', '2000-02-30'], ['hari 00', '1990-05-00'], ['31 April', '1990-04-31'], ['29 Feb bukan kabisat', '1999-02-29']]) {
+  r = await call('POST', '/api/public/submit', { c: G1, ip: '3.3.3.3', body: { ...sub('Tgl ' + n), usia: '', tanggalLahir: t } });
+  ok(`tanggal lahir ${n} (${t}) ditolak`, r.s === 400, 'HTTP ' + r.s);
+}
+r = await call('POST', '/api/public/submit', { c: G1, ip: '3.3.3.3', body: { ...sub('Tgl kabisat'), usia: '', tanggalLahir: '1996-02-29' } }); ok('29 Februari tahun kabisat (1996) diterima', r.s === 200, 'HTTP ' + r.s);
+r = await call('POST', '/api/public/submit', { c: G1, ip: '3.3.3.3', body: { ...sub('Tgl biasa'), usia: '', tanggalLahir: '1985-12-31' } }); ok('tanggal lahir sah (1985-12-31) diterima', r.s === 200, 'HTTP ' + r.s);
+
+
 // TEMUAN 5: sakelar BKAP
 await call('POST', '/api/admin/levels', { c: A, body: { viewerAktif: false } });
 r = await call('GET', '/api/public/pantau', { c: V }); ok('BKAP dimatikan: sesi lama ditolak', r.s === 401, 'HTTP ' + r.s);

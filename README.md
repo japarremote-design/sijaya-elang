@@ -89,7 +89,9 @@ BKAP hanya melihat halaman pantau: status tiap grup (sudah atau belum mengirim u
 - **Cek Origin** (`proxy.ts`): POST/PUT/PATCH/DELETE ke `/api/*` ditolak (403) bila header Origin berasal dari situs lain.
 - **Grup nonaktif atau dibuang:** tidak bisa login, kirim, maupun melihat daftar usulannya.
 - **Sakelar BKAP:** admin bisa mematikan user BKAP (tab Kode Grup). Sesi BKAP yang sedang terbuka ikut ditolak. Admin diperingatkan bila `GROUP_SECRET` belum diisi.
-- **Tes otomatis:** jalankan server lokal dengan data kosong lalu `node scripts/audit-test.mjs` (57 pemeriksaan: akses tanpa login, lintas peran, IDOR, cookie palsu, Origin, kunci login, sakelar BKAP, header).
+- **Tes otomatis:** jalankan server lokal dengan data kosong lalu `node scripts/audit-test.mjs` (65 pemeriksaan: akses tanpa login, lintas peran, IDOR, cookie palsu, Origin, kunci login, sakelar BKAP, header, tanggal lahir mustahil).
+- **Audit 10 Des:** tanggal lahir yang tidak ada di kalender (bulan 13, 30 Februari, dst.) kini ditolak; detail error GitHub hanya masuk log server, klien menerima pesan umum (uji: jalankan server dengan `GITHUB_TOKEN=salah GITHUB_REPO=tidak/ada` di port 3112 lalu `BASE=http://localhost:3112 node scripts/audit-error-test.mjs`).
+- **Terjadwal:** Next.js merilis perbaikan keamanan 15 Des 2026 (jalur 16.5.x); naikkan versi `next` setelah rilis.
 
 ## Tampilan kolom wajib
 
